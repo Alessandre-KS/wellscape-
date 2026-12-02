@@ -302,10 +302,19 @@
     return { session: copy, didReset: false };
   }
 
+  var MAX_GLOBAL_ENTRIES = 200;
+
+  function canAcceptNewGlobalEntry(currentCount, entryExists, maxEntries) {
+    if (entryExists) return true;
+    var limit = typeof maxEntries === "number" ? maxEntries : MAX_GLOBAL_ENTRIES;
+    return (Number(currentCount) || 0) < limit;
+  }
+
   var exported = {
     QUIZ_QUESTIONS: QUIZ_QUESTIONS,
     PLANT_STAGES: PLANT_STAGES,
     DAILY_LIMITS: DAILY_LIMITS,
+    MAX_GLOBAL_ENTRIES: MAX_GLOBAL_ENTRIES,
     evaluateQuiz: evaluateQuiz,
     getPlantStage: getPlantStage,
     sanitizeNickname: sanitizeNickname,
@@ -314,7 +323,8 @@
     upsertLeaderboardEntry: upsertLeaderboardEntry,
     getSubmitButtonState: getSubmitButtonState,
     getLocalDateKey: getLocalDateKey,
-    applyDailyReset: applyDailyReset
+    applyDailyReset: applyDailyReset,
+    canAcceptNewGlobalEntry: canAcceptNewGlobalEntry
   };
 
   if (typeof module !== "undefined" && module.exports) {
@@ -1142,6 +1152,8 @@
     }
 
     var isUpdate = state.session.lastSubmittedPoints !== null && state.session.lastSubmittedPoints !== undefined;
+    var prevSubmittedPoints = state.session.lastSubmittedPoints;
+    var prevSubmittedNickname = state.session.lastSubmittedNickname || "";
     var createdAt = state.session.submittedCreatedAt || Date.now();
     var stageInfo = getPlantStage(state.session.points);
 
@@ -1179,21 +1191,53 @@
     if (state.firebaseDb && state.firebaseMode === "live") {
       var submitBtn = document.getElementById("submit-score-btn");
       submitBtn.disabled = true;
+      var entryRef = state.firebaseDb.collection("leaderboard").doc(state.session.visitorId);
+      var metaRef = state.firebaseDb.collection("meta").doc("leaderboard");
+
       state.firebaseDb
-        .collection("leaderboard")
-        .doc(state.session.visitorId)
-        .set(cloudEntry)
-        .then(function () {
+        .runTransaction(function (tx) {
+          return Promise.all([tx.get(entryRef), tx.get(metaRef)]).then(function (snaps) {
+            var entrySnap = snaps[0];
+            var metaSnap = snaps[1];
+            if (entrySnap.exists) {
+              var existing = entrySnap.data() || {};
+              cloudEntry.createdAt = existing.createdAt || createdAt;
+              cloudEntry.points = Math.max(cloudEntry.points, Number(existing.points) || 0);
+              tx.set(entryRef, cloudEntry);
+              return { mode: "updated" };
+            }
+            var currentCount = metaSnap.exists && typeof metaSnap.data().count === "number" ? metaSnap.data().count : 0;
+            if (!canAcceptNewGlobalEntry(currentCount, false, MAX_GLOBAL_ENTRIES)) {
+              var fullErr = new Error("Global leaderboard limit reached.");
+              fullErr.code = "leaderboard-full";
+              throw fullErr;
+            }
+            tx.set(entryRef, cloudEntry);
+            tx.set(metaRef, { count: currentCount + 1, lastVisitorId: state.session.visitorId });
+            return { mode: "created" };
+          });
+        })
+        .then(function (res) {
           feedback.className = "form-hint";
-          feedback.textContent = isUpdate
-            ? "Score updated on the Leaderboard!"
-            : "Score posted to the Leaderboard!";
+          feedback.textContent =
+            res && res.mode === "updated"
+              ? "Score updated on the Leaderboard!"
+              : "Score posted to the Leaderboard!";
           updateSubmitButtonUI();
           refreshLeaderboards();
         })
-        .catch(function () {
+        .catch(function (err) {
           feedback.className = "form-hint";
-          feedback.textContent = "Saved on this device! (Offline mode)";
+          if (err && err.code === "leaderboard-full") {
+            if (prevSubmittedPoints === null || prevSubmittedPoints === undefined) {
+              state.session.lastSubmittedPoints = null;
+              state.session.lastSubmittedNickname = prevSubmittedNickname;
+              saveSession();
+            }
+            feedback.textContent = "Global leaderboard is full (200/200). Your score was saved on this device!";
+          } else {
+            feedback.textContent = "Saved on this device! (Offline mode)";
+          }
           updateSubmitButtonUI();
           refreshLeaderboards();
         });

@@ -174,3 +174,12 @@ assert.strictEqual(legacyRes.session.activityDate, "2026-12-02");
 assert.strictEqual(legacyRes.session.hydrationGlasses, 3);
 
 console.log("All daily reset checks passed!");
+
+// 8. Global leaderboard hard cap checks
+assert.strictEqual(app.MAX_GLOBAL_ENTRIES, 200, "Hard cap should be 200 entries");
+assert.strictEqual(app.canAcceptNewGlobalEntry(0, false, 200), true);
+assert.strictEqual(app.canAcceptNewGlobalEntry(199, false, 200), true);
+assert.strictEqual(app.canAcceptNewGlobalEntry(200, false, 200), false, "Should reject new entry when count is at 200");
+assert.strictEqual(app.canAcceptNewGlobalEntry(200, true, 200), true, "Existing entry should still be allowed to update at 200");
+
+console.log("All leaderboard cap checks passed!");
