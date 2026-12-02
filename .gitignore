@@ -2,3 +2,7 @@
 Thumbs.db
 .vscode/
 .firebase/
+.firebaserc
+firebase.json
+firestore.rules
+js/firebase-config.js

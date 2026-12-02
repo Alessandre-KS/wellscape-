@@ -924,20 +924,24 @@
 
   // --- Leaderboard & Firebase ---
   function initFirebase() {
-    if (typeof window.isWellScapeFirebaseConfigured !== "function" || !window.isWellScapeFirebaseConfigured()) {
-      state.firebaseMode = "offline";
-      return;
-    }
     if (typeof firebase === "undefined" || !firebase.firestore) {
       state.firebaseMode = "offline";
       return;
     }
     try {
-      if (!firebase.apps || firebase.apps.length === 0) {
-        firebase.initializeApp(window.WELLSCAPE_FIREBASE_CONFIG);
+      // On Firebase Hosting, /__/firebase/init.js initializes the default app automatically
+      if (firebase.apps && firebase.apps.length > 0) {
+        state.firebaseDb = firebase.firestore();
+        state.firebaseMode = "live";
+        return;
       }
-      state.firebaseDb = firebase.firestore();
-      state.firebaseMode = "live";
+      if (typeof window.isWellScapeFirebaseConfigured === "function" && window.isWellScapeFirebaseConfigured()) {
+        firebase.initializeApp(window.WELLSCAPE_FIREBASE_CONFIG);
+        state.firebaseDb = firebase.firestore();
+        state.firebaseMode = "live";
+        return;
+      }
+      state.firebaseMode = "offline";
     } catch (err) {
       state.firebaseDb = null;
       state.firebaseMode = "offline";
@@ -959,10 +963,11 @@
   }
 
   function setStatusPills(isLive) {
-    var text = isLive ? "Cloud Live" : "Demo / Offline Mode";
+    var text = isLive ? "Live" : "Offline Mode";
     ["firebase-status-pill", "booth-status-pill"].forEach(function (id) {
       var el = document.getElementById(id);
       if (!el) return;
+      el.hidden = false;
       el.textContent = text;
       el.classList.toggle("live", isLive);
     });
@@ -1185,22 +1190,22 @@
         .then(function () {
           feedback.className = "form-hint";
           feedback.textContent = isUpdate
-            ? "Score updated on Local Booth & Global Cloud!"
-            : "Score posted to Local Booth & Global Cloud!";
+            ? "Score updated on the Leaderboard!"
+            : "Score posted to the Leaderboard!";
           updateSubmitButtonUI();
           refreshLeaderboards();
         })
         .catch(function () {
           feedback.className = "form-hint";
-          feedback.textContent = "Saved locally! (Cloud unreachable, cached for demo.)";
+          feedback.textContent = "Saved on this device! (Offline mode)";
           updateSubmitButtonUI();
           refreshLeaderboards();
         });
     } else {
       feedback.className = "form-hint";
       feedback.textContent = isUpdate
-        ? "Updated on Local Booth & Demo Global Leaderboard!"
-        : "Posted to Local Booth & Demo Global Leaderboard!";
+        ? "Score updated on the Leaderboard!"
+        : "Score posted to the Leaderboard!";
       refreshLeaderboards();
     }
   }

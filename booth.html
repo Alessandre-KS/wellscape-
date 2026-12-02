@@ -8,11 +8,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=4">
+  <link rel="stylesheet" href="css/styles.css?v=5">
   <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-  <script defer src="js/firebase-config.js?v=4"></script>
-  <script defer src="js/app.js?v=4"></script>
+  <script defer src="/__/firebase/init.js"></script>
+  <script defer src="js/app.js?v=5"></script>
 </head>
 <body>
   <main id="booth-page" class="booth-page">
@@ -61,13 +61,16 @@
             </div>
           </div>
 
-          <div class="booth-url-editor">
-            <label for="booth-url-input">Visitor App URL (for QR)</label>
-            <div class="input-row">
-              <input type="url" id="booth-url-input" placeholder="https://wellscape-758f0.web.app/">
-              <button type="button" class="btn btn-outline btn-sm" id="booth-url-save-btn">Update QR</button>
+          <details class="booth-settings">
+            <summary>QR Settings</summary>
+            <div class="booth-url-editor">
+              <label for="booth-url-input">Visitor App URL (for QR)</label>
+              <div class="input-row">
+                <input type="url" id="booth-url-input" placeholder="https://wellscape-758f0.web.app/">
+                <button type="button" class="btn btn-outline btn-sm" id="booth-url-save-btn">Update QR</button>
+              </div>
             </div>
-          </div>
+          </details>
 
           <button type="button" class="btn btn-primary btn-lg booth-try-btn" id="booth-try-here-btn">Try It Here (New Visitor)</button>
         </div>
@@ -79,7 +82,7 @@
               <h2>Global Top-10 Gardeners</h2>
             </div>
             <div class="board-status-group">
-              <span class="status-pill" id="booth-status-pill">Demo / Offline Mode</span>
+              <span class="status-pill" id="booth-status-pill" hidden>Live</span>
               <button type="button" class="btn btn-outline btn-sm" id="booth-refresh-btn">Refresh</button>
             </div>
           </div>

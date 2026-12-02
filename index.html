@@ -8,11 +8,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=4">
+  <link rel="stylesheet" href="css/styles.css?v=5">
   <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-  <script defer src="js/firebase-config.js?v=4"></script>
-  <script defer src="js/app.js?v=4"></script>
+  <script defer src="/__/firebase/init.js"></script>
+  <script defer src="js/app.js?v=5"></script>
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to main content</a>
@@ -123,7 +123,7 @@
           <span class="feature-dot dot-earth" aria-hidden="true"></span>
           <div>
             <strong>Dual Leaderboard</strong>
-            <span>Local Booth + Global Cloud</span>
+            <span>Personal + Global Board</span>
           </div>
         </div>
       </div>
@@ -383,7 +383,7 @@
         <div class="card submit-score-card">
           <span class="eyebrow">Share Your Bloom</span>
           <h1 id="leaderboard-heading">Wellness Leaderboards</h1>
-          <p class="muted-text">Enter a quick nickname to post your score to both the Local Booth Board and the Global Top-10.</p>
+          <p class="muted-text">Enter a quick nickname to post your score to the Global Top-10 Leaderboard.</p>
 
           <div class="current-score-summary">
             <div>
@@ -410,10 +410,10 @@
           <div class="board-header">
             <div class="board-tabs" role="tablist" aria-label="Leaderboard scopes">
               <button type="button" class="board-tab active" role="tab" aria-selected="true" data-scope="global">Global Top 10</button>
-              <button type="button" class="board-tab" role="tab" aria-selected="false" data-scope="local">Local Booth Board</button>
+              <button type="button" class="board-tab" role="tab" aria-selected="false" data-scope="local">My Device</button>
             </div>
             <div class="board-status-group">
-              <span class="status-pill" id="firebase-status-pill">Demo / Offline Mode</span>
+              <span class="status-pill" id="firebase-status-pill" hidden>Live</span>
               <button type="button" class="btn btn-outline btn-sm" id="refresh-board-btn">Refresh</button>
             </div>
           </div>

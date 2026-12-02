@@ -1278,9 +1278,23 @@ input {
   color: var(--muted);
 }
 
+.booth-settings {
+  margin-bottom: 1.1rem;
+  text-align: left;
+}
+
+.booth-settings summary {
+  cursor: pointer;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--muted);
+  margin-bottom: 0.5rem;
+  user-select: none;
+}
+
 .booth-url-editor {
   text-align: left;
-  margin-bottom: 1.1rem;
+  margin-top: 0.35rem;
 }
 
 .booth-url-editor label {
