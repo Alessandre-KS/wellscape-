@@ -2,10 +2,10 @@
 
 WellScape is a responsive, gamified wellness web platform that turns everyday self-care into a rewarding experience. Complete a quick daily habits check, nurture an evolving virtual plant through micro-activities, and climb the live leaderboard.
 
-## Live Link
+## Live Links
 
 * **Launch WellScape:** [https://wellscape-758f0.web.app/](https://wellscape-758f0.web.app/)
-* **Source Code:** [https://github.com/Alessandre-KS/wellscape-](https://github.com/Alessandre-KS/wellscape-)
+* **Booth Display:** [https://wellscape-758f0.web.app/booth](https://wellscape-758f0.web.app/booth)
 
 ## Features
 
