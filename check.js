@@ -222,3 +222,27 @@ assert.strictEqual(app.sanitizeNickname("<script>").valid, false, "HTML/script t
 assert.strictEqual(app.sanitizeNickname("🔥🚀").valid, false, "Emoji-only/disallowed chars should be rejected");
 
 console.log("All nickname moderation checks passed!");
+
+// 10. Cloud resume merge checks
+const restored = app.applyCloudRestore(
+  { visitorId: "v_old", points: 10, seedPlanted: false, lastView: "home" },
+  { nickname: "ZenCat", points: 125, createdAt: 1700000000000 },
+  "v_cloud_99"
+);
+assert.strictEqual(restored.visitorId, "v_cloud_99");
+assert.strictEqual(restored.points, 125, "Should restore higher cloud points");
+assert.strictEqual(restored.seedPlanted, true);
+assert.strictEqual(restored.quizCompleted, true);
+assert.strictEqual(restored.lastSubmittedNickname, "ZenCat");
+assert.strictEqual(restored.lastSubmittedPoints, 125);
+assert.strictEqual(restored.submittedCreatedAt, 1700000000000);
+assert.strictEqual(restored.lastView, "garden");
+
+const higherLocal = app.applyCloudRestore(
+  { visitorId: "v_cloud_99", points: 160, seedPlanted: true, lastView: "home" },
+  { nickname: "ZenCat", points: 125, createdAt: 1700000000000 },
+  "v_cloud_99"
+);
+assert.strictEqual(higherLocal.points, 160, "Should never lower higher local points");
+
+console.log("All cloud resume checks passed!");

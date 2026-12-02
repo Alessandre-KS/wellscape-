@@ -384,6 +384,34 @@
     return (Number(currentCount) || 0) < limit;
   }
 
+  function applyCloudRestore(session, cloudDoc, visitorId) {
+    var copy = {};
+    if (session && typeof session === "object") {
+      for (var k in session) {
+        if (Object.prototype.hasOwnProperty.call(session, k)) {
+          copy[k] = Array.isArray(session[k]) ? session[k].slice() : session[k];
+        }
+      }
+    }
+    if (!cloudDoc || typeof cloudDoc !== "object") {
+      return copy;
+    }
+    if (visitorId) copy.visitorId = visitorId;
+    var cloudPts = Number(cloudDoc.points) || 0;
+    copy.points = Math.max(Number(copy.points) || 0, cloudPts);
+    copy.seedPlanted = true;
+    copy.quizCompleted = true;
+    if (typeof cloudDoc.nickname === "string" && cloudDoc.nickname.trim()) {
+      copy.lastSubmittedNickname = cloudDoc.nickname.trim();
+    }
+    copy.lastSubmittedPoints = cloudPts;
+    if (typeof cloudDoc.createdAt === "number") {
+      copy.submittedCreatedAt = cloudDoc.createdAt;
+    }
+    copy.lastView = "garden";
+    return copy;
+  }
+
   var exported = {
     QUIZ_QUESTIONS: QUIZ_QUESTIONS,
     PLANT_STAGES: PLANT_STAGES,
@@ -399,7 +427,8 @@
     getSubmitButtonState: getSubmitButtonState,
     getLocalDateKey: getLocalDateKey,
     applyDailyReset: applyDailyReset,
-    canAcceptNewGlobalEntry: canAcceptNewGlobalEntry
+    canAcceptNewGlobalEntry: canAcceptNewGlobalEntry,
+    applyCloudRestore: applyCloudRestore
   };
 
   if (typeof module !== "undefined" && module.exports) {
@@ -420,6 +449,7 @@
     return {
       visitorId: generateVisitorId(),
       activityDate: getLocalDateKey(),
+      lastView: "home",
       quizCompleted: false,
       seedPlanted: false,
       quizAnswers: {},
@@ -473,8 +503,67 @@
     }
   }
 
+  function readSessionCookie() {
+    try {
+      var prefix = STORAGE_KEYS.SESSION + "=";
+      var parts = document.cookie ? document.cookie.split(";") : [];
+      for (var i = 0; i < parts.length; i++) {
+        var part = parts[i].trim();
+        if (part.indexOf(prefix) === 0) {
+          var raw = decodeURIComponent(part.slice(prefix.length));
+          var parsed = JSON.parse(raw);
+          return parsed && typeof parsed === "object" ? parsed : null;
+        }
+      }
+      return null;
+    } catch (err) {
+      return null;
+    }
+  }
+
+  function writeSessionCookie(sessionObj) {
+    try {
+      var compact = {
+        visitorId: sessionObj.visitorId,
+        activityDate: sessionObj.activityDate,
+        lastView: sessionObj.lastView,
+        quizCompleted: Boolean(sessionObj.quizCompleted),
+        seedPlanted: Boolean(sessionObj.seedPlanted),
+        points: Number(sessionObj.points) || 0,
+        sunPoints: Number(sessionObj.sunPoints) || 0,
+        waterPoints: Number(sessionObj.waterPoints) || 0,
+        vitalityPoints: Number(sessionObj.vitalityPoints) || 0,
+        breathingSessionsToday: Number(sessionObj.breathingSessionsToday) || 0,
+        hydrationGlasses: Number(sessionObj.hydrationGlasses) || 0,
+        completedStretches: Array.isArray(sessionObj.completedStretches) ? sessionObj.completedStretches : [],
+        lastSubmittedNickname: sessionObj.lastSubmittedNickname || "",
+        lastSubmittedPoints: sessionObj.lastSubmittedPoints !== undefined ? sessionObj.lastSubmittedPoints : null,
+        submittedCreatedAt: sessionObj.submittedCreatedAt || null
+      };
+      var encoded = encodeURIComponent(JSON.stringify(compact));
+      if (encoded.length <= 3800) {
+        document.cookie = STORAGE_KEYS.SESSION + "=" + encoded + "; Max-Age=31536000; SameSite=Lax; path=/";
+      }
+    } catch (err) {
+      // Ignore cookie write errors
+    }
+  }
+
+  function clearSessionCookie() {
+    try {
+      document.cookie = STORAGE_KEYS.SESSION + "=; Max-Age=0; SameSite=Lax; path=/";
+    } catch (err) {
+      // Ignore cookie clear errors
+    }
+  }
+
   function loadSession() {
     var saved = safeReadJSON(STORAGE_KEYS.SESSION, null);
+    var loadedFromCookie = false;
+    if (!saved || typeof saved !== "object") {
+      saved = readSessionCookie();
+      loadedFromCookie = Boolean(saved);
+    }
     if (!saved || typeof saved !== "object") return defaultSession();
     var base = defaultSession();
     for (var k in base) {
@@ -489,8 +578,9 @@
       base.activityDate = "";
     }
     var resetResult = applyDailyReset(base, getLocalDateKey());
-    if (resetResult.didReset) {
+    if (resetResult.didReset || loadedFromCookie) {
       safeWriteJSON(STORAGE_KEYS.SESSION, resetResult.session);
+      writeSessionCookie(resetResult.session);
     }
     return resetResult.session;
   }
@@ -509,6 +599,7 @@
 
   function saveSession() {
     safeWriteJSON(STORAGE_KEYS.SESSION, state.session);
+    writeSessionCookie(state.session);
   }
 
   function clearActivityTimers() {
@@ -663,6 +754,11 @@
     resetStretchUI();
 
     state.currentView = viewName;
+    if (viewName === "home" || viewName === "garden" || viewName === "leaderboard") {
+      state.session.lastView = viewName;
+      saveSession();
+    }
+
     var views = document.querySelectorAll(".view");
     views.forEach(function (v) {
       v.hidden = v.id !== "view-" + viewName;
@@ -1185,10 +1281,20 @@
   function updateSubmitButtonUI() {
     var submitBtn = document.getElementById("submit-score-btn");
     var input = document.getElementById("nickname-input");
-    if (!submitBtn) return;
-    var btnState = getSubmitButtonState(state.session, input ? input.value : "");
-    submitBtn.disabled = btnState.disabled;
-    submitBtn.textContent = btnState.label;
+    if (submitBtn) {
+      var btnState = getSubmitButtonState(state.session, input ? input.value : "");
+      submitBtn.disabled = btnState.disabled;
+      submitBtn.textContent = btnState.label;
+    }
+    var copyBtn = document.getElementById("copy-resume-link-btn");
+    if (copyBtn) {
+      var hasPosted =
+        state.session &&
+        state.session.lastSubmittedPoints !== null &&
+        state.session.lastSubmittedPoints !== undefined &&
+        Boolean(state.session.visitorId);
+      copyBtn.hidden = !hasPosted;
+    }
   }
 
   function renderLeaderboardSummary() {
@@ -1372,7 +1478,12 @@
     state.session = defaultSession();
     state.quizIndex = 0;
     state.stretchIndex = 0;
-    saveSession();
+    try {
+      window.localStorage.removeItem(STORAGE_KEYS.SESSION);
+    } catch (err) {
+      // Ignore storage errors
+    }
+    clearSessionCookie();
 
     var nicknameInput = document.getElementById("nickname-input");
     var nicknameFeedback = document.getElementById("nickname-feedback");
@@ -1505,6 +1616,27 @@
     document.getElementById("leaderboard-form").addEventListener("submit", handleLeaderboardSubmit);
     document.getElementById("nickname-input").addEventListener("input", updateSubmitButtonUI);
 
+    var copyResumeBtn = document.getElementById("copy-resume-link-btn");
+    if (copyResumeBtn) {
+      copyResumeBtn.addEventListener("click", function () {
+        if (!state.session || !state.session.visitorId) return;
+        var baseHref = window.location.href.split(/[?#]/)[0];
+        var resumeUrl = baseHref + "?id=" + encodeURIComponent(state.session.visitorId);
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+          navigator.clipboard
+            .writeText(resumeUrl)
+            .then(function () {
+              showToast("Resume link copied! Open it anytime to restore your plant.", true);
+            })
+            .catch(function () {
+              showToast("Resume URL: " + resumeUrl);
+            });
+        } else {
+          showToast("Resume URL: " + resumeUrl);
+        }
+      });
+    }
+
     document.querySelectorAll(".board-tab").forEach(function (tab) {
       tab.addEventListener("click", function () {
         state.boardScope = tab.dataset.scope;
@@ -1565,14 +1697,60 @@
     renderGarden();
     refreshLeaderboards();
 
+    var startParam = "";
+    var resumeId = "";
     try {
       var params = new URLSearchParams(window.location.search);
-      if (params.get("start") === "quiz") {
-        state.quizIndex = 0;
-        switchView("quiz");
-      }
+      startParam = params.get("start") || "";
+      resumeId = params.get("id") || "";
     } catch (err) {
-      // Ignore URLSearchParams errors in older browsers
+      startParam = "";
+      resumeId = "";
+    }
+
+    if (startParam === "quiz") {
+      try {
+        window.history.replaceState({}, "", window.location.pathname);
+      } catch (err) {
+        // Ignore history errors
+      }
+      state.quizIndex = 0;
+      switchView("quiz");
+      return;
+    }
+
+    if (resumeId && /^[a-zA-Z0-9_-]{6,64}$/.test(resumeId)) {
+      try {
+        window.history.replaceState({}, "", window.location.pathname);
+      } catch (err) {
+        // Ignore history errors
+      }
+      if (state.firebaseDb && state.firebaseMode === "live") {
+        state.firebaseDb
+          .collection("leaderboard")
+          .doc(resumeId)
+          .get()
+          .then(function (docSnap) {
+            if (docSnap.exists) {
+              state.session = applyCloudRestore(state.session, docSnap.data(), resumeId);
+              saveSession();
+              updateAllViews();
+              switchView("garden");
+              showToast("Welcome back, " + state.session.lastSubmittedNickname + "! Plant progress restored.", true);
+            }
+          })
+          .catch(function () {
+            // Ignore fetch failure silently
+          });
+        return;
+      }
+    }
+
+    var savedView = state.session.lastView;
+    if (savedView === "garden" || savedView === "leaderboard") {
+      switchView(savedView);
+    } else if ((state.session.seedPlanted || state.session.points > 0) && !savedView) {
+      switchView("garden");
     }
   });
 })(typeof window !== "undefined" ? window : global);
