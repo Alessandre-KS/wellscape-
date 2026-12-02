@@ -68,3 +68,32 @@ assert.strictEqual(sorted[0].nickname, "C", "Higher points and earlier timestamp
 assert.strictEqual(sorted[1].nickname, "A");
 
 console.log("All WellScape unit checks passed!");
+
+// 5. Booth-to-Visitor URL derivation checks
+assert.strictEqual(
+  app.deriveVisitorUrl("https://wellscape-758f0.web.app/booth"),
+  "https://wellscape-758f0.web.app/",
+  "Should strip /booth to visitor root"
+);
+assert.strictEqual(
+  app.deriveVisitorUrl("https://wellscape-758f0.web.app/booth/"),
+  "https://wellscape-758f0.web.app/",
+  "Should strip /booth/ to visitor root"
+);
+assert.strictEqual(
+  app.deriveVisitorUrl("https://wellscape-758f0.web.app/booth.html?test=1"),
+  "https://wellscape-758f0.web.app/",
+  "Should strip /booth.html and query string to visitor root"
+);
+assert.strictEqual(
+  app.deriveVisitorUrl("https://alessandre-ks.github.io/wellscape-/booth"),
+  "https://alessandre-ks.github.io/wellscape-/",
+  "Should preserve subpath when stripping /booth"
+);
+assert.strictEqual(
+  app.deriveVisitorUrl("file:///w:/ITELEC%20PROJECT/booth.html"),
+  "file:///w:/ITELEC%20PROJECT/",
+  "Should handle file:// booth.html cleanly"
+);
+
+console.log("All Booth URL checks passed!");

@@ -32,8 +32,9 @@ service cloud.firestore {
 }
 ```
 
-## Using Booth / Kiosk Mode
+## Using Booth Display (`/booth`)
 
-1. Click **Booth Mode** in the top navigation bar on your showcase laptop.
-2. Paste your live hosted URL (e.g., Vercel, Netlify, or GitHub Pages) into **Shareable Booth URL** and click **Update QR** so visitors can scan it with their phones.
-3. Walk-in visitors without phones can click **Try It Here (New Visitor)** to reset session state and jump straight into the 1-minute wellness check without clearing the Local Booth Leaderboard.
+WellScape separates the public visitor app from the event booth kiosk screen:
+
+* **Visitor App (`index.html` or `/`):** Share this link (or QR code) with visitors so they only see the quiz, virtual garden, micro-activities, and leaderboards.
+* **Booth Display (`booth.html` or `/booth`):** Open `https://wellscape-758f0.web.app/booth` on your showcase laptop/monitor to display the scannable visitor QR code, live real-time Top-10 Global Leaderboard, **New Visitor Reset**, and **Try It Here (New Visitor)** walk-in button.

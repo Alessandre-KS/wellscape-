@@ -40,7 +40,6 @@
 
       <div class="topbar-actions">
         <span class="pill pill-points" id="nav-points-pill" title="Your current garden points">0 pts</span>
-        <button type="button" class="btn btn-outline btn-sm" id="enter-booth-btn">Booth Mode</button>
       </div>
     </div>
   </header>
@@ -422,73 +421,6 @@
       </div>
     </section>
   </main>
-
-  <!-- VIEW 6: BOOTH / KIOSK MODE OVERLAY -->
-  <section id="view-booth" class="booth-overlay" aria-labelledby="booth-heading" hidden>
-    <div class="container booth-shell">
-      <header class="booth-topbar">
-        <div class="booth-brand">
-          <span class="brand-text">WellScape</span>
-          <span class="badge badge-sage">Live Booth Showcase</span>
-        </div>
-        <div class="booth-actions">
-          <button type="button" class="btn btn-sun" id="booth-new-visitor-btn">New Visitor Reset</button>
-          <button type="button" class="btn btn-outline" id="exit-booth-btn">Exit Booth Mode</button>
-        </div>
-      </header>
-
-      <div class="booth-grid">
-        <div class="card booth-qr-card">
-          <span class="eyebrow">Try On Your Phone</span>
-          <h1 id="booth-heading">Scan to Grow Your Own Wellness Plant</h1>
-          <p class="muted-text">Takes less than 2 minutes. No download or sign-up required.</p>
-
-          <div class="qr-box" id="booth-qr-box">
-            <img id="booth-qr-img" alt="QR Code to open WellScape on mobile" width="220" height="220">
-            <div id="booth-qr-fallback" class="qr-fallback" hidden>
-              <svg viewBox="0 0 100 100" width="90" height="90" aria-hidden="true">
-                <rect x="8" y="8" width="28" height="28" fill="none" stroke="#446B51" stroke-width="6"/>
-                <rect x="17" y="17" width="10" height="10" fill="#446B51"/>
-                <rect x="64" y="8" width="28" height="28" fill="none" stroke="#446B51" stroke-width="6"/>
-                <rect x="73" y="17" width="10" height="10" fill="#446B51"/>
-                <rect x="8" y="64" width="28" height="28" fill="none" stroke="#446B51" stroke-width="6"/>
-                <rect x="17" y="73" width="10" height="10" fill="#446B51"/>
-                <rect x="46" y="46" width="14" height="14" fill="#608C6E"/>
-                <rect x="66" y="64" width="24" height="10" fill="#608C6E"/>
-                <rect x="66" y="80" width="10" height="12" fill="#608C6E"/>
-              </svg>
-              <span>Offline QR Preview</span>
-              <small>Connect internet or share the URL below</small>
-            </div>
-          </div>
-
-          <div class="booth-url-editor">
-            <label for="booth-url-input">Shareable Booth URL (for QR)</label>
-            <div class="input-row">
-              <input type="url" id="booth-url-input" placeholder="https://your-site.vercel.app">
-              <button type="button" class="btn btn-outline btn-sm" id="booth-url-save-btn">Update QR</button>
-            </div>
-          </div>
-
-          <button type="button" class="btn btn-primary btn-lg booth-try-btn" id="booth-try-here-btn">Try It Here (New Visitor)</button>
-        </div>
-
-        <div class="card booth-board-card">
-          <div class="board-header">
-            <div>
-              <span class="eyebrow">Live Standings</span>
-              <h2>Global Top-10 Gardeners</h2>
-            </div>
-            <div class="board-status-group">
-              <span class="status-pill" id="booth-status-pill">Demo / Offline Mode</span>
-              <button type="button" class="btn btn-outline btn-sm" id="booth-refresh-btn">Refresh</button>
-            </div>
-          </div>
-          <ol class="leaderboard-list" id="booth-leaderboard-list"></ol>
-        </div>
-      </div>
-    </div>
-  </section>
 
   <!-- TOAST NOTIFICATION CONTAINER -->
   <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>

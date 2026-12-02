@@ -159,7 +159,6 @@ input {
 }
 
 .view[hidden],
-.booth-overlay[hidden],
 .activity-pane[hidden],
 .qr-fallback[hidden] {
   display: none;
@@ -226,6 +225,7 @@ input {
   padding: 0.65rem 1.25rem;
   font-weight: 700;
   font-size: 0.95rem;
+  text-decoration: none;
   cursor: pointer;
   transition: transform 0.15s ease, background 0.2s ease, box-shadow 0.2s ease;
 }
@@ -1207,17 +1207,9 @@ input {
   border-radius: var(--radius-md);
 }
 
-/* Booth / Kiosk Mode Overlay */
-body.booth-active {
-  overflow: hidden;
-}
-
-.booth-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 90;
-  background: var(--bg);
-  overflow-y: auto;
+/* Dedicated Booth / Kiosk Page */
+.booth-page {
+  min-height: 100vh;
   padding: 1.25rem 0 2.5rem;
 }
 

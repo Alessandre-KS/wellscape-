@@ -229,13 +229,20 @@
       .slice(0, max);
   }
 
+  function deriveVisitorUrl(boothHref) {
+    if (typeof boothHref !== "string") return "";
+    var clean = boothHref.trim().split(/[?#]/)[0];
+    return clean.replace(/\/booth(?:\.html)?\/?$/i, "/");
+  }
+
   var exported = {
     QUIZ_QUESTIONS: QUIZ_QUESTIONS,
     PLANT_STAGES: PLANT_STAGES,
     evaluateQuiz: evaluateQuiz,
     getPlantStage: getPlantStage,
     sanitizeNickname: sanitizeNickname,
-    sortLeaderboard: sortLeaderboard
+    sortLeaderboard: sortLeaderboard,
+    deriveVisitorUrl: deriveVisitorUrl
   };
 
   if (typeof module !== "undefined" && module.exports) {
@@ -275,10 +282,10 @@
     stretchRemaining: 20,
     stretchInterval: null,
     boardScope: "global",
-    boothOpen: false,
     firebaseDb: null,
     firebaseMode: "offline",
     globalEntries: [],
+    boothUnsubscribe: null,
     session: loadSession()
   };
 
@@ -912,6 +919,44 @@
     }
   }
 
+  function subscribeBoothLeaderboard() {
+    var boothList = document.getElementById("booth-leaderboard-list");
+    if (!boothList) return;
+    if (!state.firebaseDb || state.firebaseMode !== "live") {
+      refreshLeaderboards();
+      return;
+    }
+    if (typeof state.boothUnsubscribe === "function") {
+      state.boothUnsubscribe();
+      state.boothUnsubscribe = null;
+    }
+    try {
+      state.boothUnsubscribe = state.firebaseDb
+        .collection("leaderboard")
+        .orderBy("points", "desc")
+        .limit(10)
+        .onSnapshot(
+          function (snapshot) {
+            var docs = [];
+            snapshot.forEach(function (doc) {
+              docs.push(doc.data());
+            });
+            state.globalEntries = docs;
+            setStatusPills(true);
+            renderLeaderboardList(boothList, docs);
+          },
+          function () {
+            setStatusPills(false);
+            var fallback = getMockGlobalEntries();
+            state.globalEntries = fallback;
+            renderLeaderboardList(boothList, fallback);
+          }
+        );
+    } catch (err) {
+      refreshLeaderboards();
+    }
+  }
+
   function renderLeaderboardSummary() {
     var stageInfo = getPlantStage(state.session.points);
     document.getElementById("lb-your-points").textContent = state.session.points + " pts";
@@ -981,7 +1026,7 @@
     }
   }
 
-  // --- Booth / Kiosk Mode ---
+  // --- Booth / Kiosk Page ---
   function getSafeBoothUrl() {
     var saved = "";
     try {
@@ -989,7 +1034,7 @@
     } catch (err) {
       saved = "";
     }
-    var candidate = saved.trim() || window.location.href;
+    var candidate = saved.trim() || deriveVisitorUrl(window.location.href);
     return candidate;
   }
 
@@ -1006,7 +1051,6 @@
 
     var isHttp = /^https?:\/\//i.test(cleanUrl);
     if (!isHttp) {
-      // Allow QR encoding of any text URL if non-empty, or show fallback for file:// default
       if (cleanUrl.indexOf("file://") === 0 || cleanUrl === "") {
         img.hidden = true;
         fallback.hidden = false;
@@ -1023,17 +1067,6 @@
     img.src = "https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=8&data=" + encodeURIComponent(cleanUrl);
   }
 
-  function toggleBoothMode(open) {
-    state.boothOpen = open;
-    var overlay = document.getElementById("view-booth");
-    overlay.hidden = !open;
-    document.body.classList.toggle("booth-active", open);
-    if (open) {
-      updateBoothQR(getSafeBoothUrl());
-      refreshLeaderboards();
-    }
-  }
-
   function resetVisitorSession() {
     clearActivityTimers();
     state.session = defaultSession();
@@ -1046,13 +1079,15 @@
     if (nicknameInput) nicknameInput.value = "";
     if (nicknameFeedback) nicknameFeedback.textContent = "";
 
-    resetBreathingUI();
-    resetStretchUI();
-    updateAllViews();
+    if (!document.getElementById("booth-page")) {
+      resetBreathingUI();
+      resetStretchUI();
+      updateAllViews();
+    }
     showToast("Ready for a new visitor!");
   }
 
-  function bindEvents() {
+  function bindVisitorEvents() {
     document.getElementById("brand-home-btn").addEventListener("click", function () {
       switchView("home");
     });
@@ -1182,14 +1217,10 @@
     });
 
     document.getElementById("refresh-board-btn").addEventListener("click", refreshLeaderboards);
-    document.getElementById("booth-refresh-btn").addEventListener("click", refreshLeaderboards);
+  }
 
-    document.getElementById("enter-booth-btn").addEventListener("click", function () {
-      toggleBoothMode(true);
-    });
-    document.getElementById("exit-booth-btn").addEventListener("click", function () {
-      toggleBoothMode(false);
-    });
+  function bindBoothEvents() {
+    document.getElementById("booth-refresh-btn").addEventListener("click", refreshLeaderboards);
 
     document.getElementById("booth-new-visitor-btn").addEventListener("click", function () {
       resetVisitorSession();
@@ -1197,8 +1228,7 @@
 
     document.getElementById("booth-try-here-btn").addEventListener("click", function () {
       resetVisitorSession();
-      toggleBoothMode(false);
-      switchView("quiz");
+      window.location.href = "index.html?start=quiz";
     });
 
     document.getElementById("booth-url-save-btn").addEventListener("click", function () {
@@ -1208,16 +1238,34 @@
       } catch (err) {
         // Ignore storage error
       }
-      updateBoothQR(val);
-      showToast("Booth QR URL updated!");
+      updateBoothQR(val || deriveVisitorUrl(window.location.href));
+      showToast("Visitor QR URL updated!");
     });
   }
 
   document.addEventListener("DOMContentLoaded", function () {
     initFirebase();
-    bindEvents();
+    var isBoothPage = Boolean(document.getElementById("booth-page"));
+    if (isBoothPage) {
+      bindBoothEvents();
+      updateBoothQR(getSafeBoothUrl());
+      subscribeBoothLeaderboard();
+      return;
+    }
+
+    bindVisitorEvents();
     updateAllViews();
     renderGarden();
     refreshLeaderboards();
+
+    try {
+      var params = new URLSearchParams(window.location.search);
+      if (params.get("start") === "quiz") {
+        state.quizIndex = 0;
+        switchView("quiz");
+      }
+    } catch (err) {
+      // Ignore URLSearchParams errors in older browsers
+    }
   });
 })(typeof window !== "undefined" ? window : global);
