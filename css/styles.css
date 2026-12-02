@@ -1210,7 +1210,7 @@ input {
 /* Dedicated Booth / Kiosk Page */
 .booth-page {
   min-height: 100vh;
-  padding: 1.25rem 0 2.5rem;
+  padding: 2.25rem 0 3rem;
 }
 
 .booth-topbar {
@@ -1219,7 +1219,7 @@ input {
   align-items: center;
   gap: 1rem;
   flex-wrap: wrap;
-  margin-bottom: 1.25rem;
+  margin-bottom: 1.75rem;
 }
 
 .booth-brand {
