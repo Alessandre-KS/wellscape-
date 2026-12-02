@@ -200,6 +200,74 @@
     };
   }
 
+  var BLOCKED_NICKNAME_ROOTS = [
+    "fuck", "fck", "fuk", "shit", "bitch", "porn", "hentai", "penis", "vagina",
+    "boob", "dildo", "blowjob", "handjob", "milf", "nsfw", "nude", "horny",
+    "orgasm", "rape", "nigg", "fagg", "retard", "whore", "slut", "cunt",
+    "cock", "dick", "pussy", "asshole", "bastard", "motherf", "bdsm",
+    "onlyfans", "sex", "xxx", "puta", "putang", "tangina", "gago", "ulol",
+    "tarantado", "pakyu", "kantot", "jakol", "iyot", "kupal", "burat",
+    "puke", "puki", "bilat", "kepyas", "kiffy", "bayag", "libog", "chupa",
+    "titi", "tite", "pota", "punyeta", "hinayupak", "etits", "pokpok"
+  ];
+
+  var BLOCKED_NICKNAME_WORDS = [
+    "ass", "cum", "tit", "tits", "bobo", "tanga", "suso", "bastos",
+    "hoe", "thot", "anal", "fap", "kys", "nazi", "hitler", "69"
+  ];
+
+  var LEET_MAP = {
+    "0": "o",
+    "1": "i",
+    "3": "e",
+    "4": "a",
+    "5": "s",
+    "7": "t",
+    "8": "b",
+    "@": "a",
+    "$": "s"
+  };
+
+  // ponytail: wordlist + leetspeak heuristic; upgrade path is Firebase App Check + moderation API or presenter admin view
+  function isCleanNickname(raw) {
+    if (typeof raw !== "string") return false;
+    var trimmed = raw.trim();
+    if (!/^[a-zA-Z0-9 ._-]+$/.test(trimmed)) return false;
+
+    var lower = trimmed.toLowerCase();
+    var mapped = lower.replace(/[0134578@$]/g, function (ch) {
+      return LEET_MAP[ch] || ch;
+    });
+
+    var compactRaw = mapped.replace(/[^a-z0-9]/g, "");
+    var compact1 = mapped.replace(/(.)\1{2,}/g, "$1").replace(/[^a-z0-9]/g, "");
+    var compact2 = mapped.replace(/(.)\1{2,}/g, "$1$1").replace(/[^a-z0-9]/g, "");
+
+    for (var i = 0; i < BLOCKED_NICKNAME_ROOTS.length; i++) {
+      var root = BLOCKED_NICKNAME_ROOTS[i];
+      if (
+        compactRaw.indexOf(root) !== -1 ||
+        compact1.indexOf(root) !== -1 ||
+        compact2.indexOf(root) !== -1
+      ) {
+        return false;
+      }
+    }
+
+    var tokenSources = [lower, mapped, mapped.replace(/(.)\1{2,}/g, "$1")];
+    for (var s = 0; s < tokenSources.length; s++) {
+      var tokens = tokenSources[s].split(/[^a-z0-9]+/);
+      for (var t = 0; t < tokens.length; t++) {
+        if (!tokens[t]) continue;
+        if (BLOCKED_NICKNAME_WORDS.indexOf(tokens[t]) !== -1) {
+          return false;
+        }
+      }
+    }
+
+    return true;
+  }
+
   function sanitizeNickname(raw) {
     if (typeof raw !== "string") {
       return { valid: false, value: "", error: "Please enter a nickname." };
@@ -211,6 +279,12 @@
     }
     if (cleaned.length > 16) {
       cleaned = cleaned.slice(0, 16).trim();
+    }
+    if (!/^[a-zA-Z0-9 ._-]+$/.test(cleaned)) {
+      return { valid: false, value: cleaned, error: "Use only letters, numbers, spaces, or . _ -" };
+    }
+    if (!isCleanNickname(cleaned)) {
+      return { valid: false, value: cleaned, error: "Please choose a respectful, family-friendly nickname." };
     }
     return { valid: true, value: cleaned, error: "" };
   }
@@ -317,6 +391,7 @@
     MAX_GLOBAL_ENTRIES: MAX_GLOBAL_ENTRIES,
     evaluateQuiz: evaluateQuiz,
     getPlantStage: getPlantStage,
+    isCleanNickname: isCleanNickname,
     sanitizeNickname: sanitizeNickname,
     sortLeaderboard: sortLeaderboard,
     deriveVisitorUrl: deriveVisitorUrl,
@@ -1005,7 +1080,8 @@
 
       var nameEl = document.createElement("span");
       nameEl.className = "lb-name";
-      nameEl.textContent = String(entry.nickname || "Gardener");
+      var rawName = String(entry.nickname || "Gardener");
+      nameEl.textContent = isCleanNickname(rawName) ? rawName : "Gardener";
 
       var stageEl = document.createElement("span");
       stageEl.className = "lb-stage";

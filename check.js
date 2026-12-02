@@ -183,3 +183,42 @@ assert.strictEqual(app.canAcceptNewGlobalEntry(200, false, 200), false, "Should 
 assert.strictEqual(app.canAcceptNewGlobalEntry(200, true, 200), true, "Existing entry should still be allowed to update at 200");
 
 console.log("All leaderboard cap checks passed!");
+
+// 9. Nickname moderation (English + Filipino NSFW/troll + bypass + false-positive checks)
+const allowedNames = [
+  "Charles Rodelas",
+  "Airon Rodelas",
+  "Cassandra",
+  "ZenCat",
+  "Pepe",
+  "Mark_1999",
+  "Bob",
+  "Titus"
+];
+for (const okName of allowedNames) {
+  assert.strictEqual(app.isCleanNickname(okName), true, `Normal name "${okName}" should be allowed`);
+  assert.strictEqual(app.sanitizeNickname(okName).valid, true, `sanitizeNickname should allow "${okName}"`);
+}
+
+const blockedNames = [
+  "S3xMaster",
+  "f u c k",
+  "G4go",
+  "T1t3",
+  "K4nt0t",
+  "Big Dick",
+  "p0rn",
+  "Player 69",
+  "putangina",
+  "fuuuuck",
+  "boooob"
+];
+for (const badName of blockedNames) {
+  assert.strictEqual(app.isCleanNickname(badName), false, `Inappropriate name "${badName}" should be blocked`);
+  assert.strictEqual(app.sanitizeNickname(badName).valid, false, `sanitizeNickname should reject "${badName}"`);
+}
+
+assert.strictEqual(app.sanitizeNickname("<script>").valid, false, "HTML/script tags should be rejected");
+assert.strictEqual(app.sanitizeNickname("🔥🚀").valid, false, "Emoji-only/disallowed chars should be rejected");
+
+console.log("All nickname moderation checks passed!");
