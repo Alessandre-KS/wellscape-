@@ -1,0 +1,70 @@
+"use strict";
+
+const assert = require("assert");
+const app = require("./js/app.js");
+
+// 1. Quiz scoring checks
+const optimalResult = app.evaluateQuiz({
+  sleep: 0,
+  hydration: 0,
+  movement: 0,
+  stress: 0
+});
+assert.strictEqual(optimalResult.score, 100, "All optimal answers should score 100");
+assert.strictEqual(optimalResult.pillarScores.length, 4, "Should evaluate all 4 pillars");
+assert.ok(optimalResult.tips.length >= 2, "Should return at least 2 tips");
+
+const lowResult = app.evaluateQuiz({
+  sleep: 3,
+  hydration: 3,
+  movement: 3,
+  stress: 3
+});
+assert.strictEqual(lowResult.score, 20, "All lowest answers should score 20");
+assert.strictEqual(lowResult.tips.length, 3, "Should prioritize top 3 tips");
+
+// 2. Plant stage boundary checks
+const boundaries = [
+  [0, 1, "Dormant Seed", 0],
+  [19, 1, "Dormant Seed", 95],
+  [20, 2, "Green Sprout", 0],
+  [39, 2, "Green Sprout", 95],
+  [40, 3, "Thriving Sapling", 0],
+  [59, 3, "Thriving Sapling", 95],
+  [60, 4, "Flowering Bud", 0],
+  [79, 4, "Flowering Bud", 95],
+  [80, 5, "Radiant Tree", 100],
+  [120, 5, "Radiant Tree", 100]
+];
+
+for (const [pts, expectedStage, expectedName, expectedPct] of boundaries) {
+  const stage = app.getPlantStage(pts);
+  assert.strictEqual(stage.stage, expectedStage, `Points ${pts} should be stage ${expectedStage}`);
+  assert.strictEqual(stage.name, expectedName, `Points ${pts} should be ${expectedName}`);
+  assert.strictEqual(stage.progressPercent, expectedPct, `Points ${pts} progress should be ${expectedPct}%`);
+}
+
+// 3. Nickname sanitization checks
+assert.strictEqual(app.sanitizeNickname("  ").valid, false, "Whitespace-only nickname should fail");
+assert.strictEqual(app.sanitizeNickname("A").valid, false, "1-char nickname should fail");
+const cleanOk = app.sanitizeNickname("  Zen   Cat\x07 ");
+assert.strictEqual(cleanOk.valid, true, "Valid nickname should pass");
+assert.strictEqual(cleanOk.value, "Zen Cat", "Should normalize spaces and strip control chars");
+const clipped = app.sanitizeNickname("VeryLongNicknameExceedingSixteenChars");
+assert.strictEqual(clipped.valid, true);
+assert.strictEqual(clipped.value.length, 16, "Should cap nickname at 16 characters");
+
+// 4. Leaderboard sorting checks
+const sorted = app.sortLeaderboard(
+  [
+    { nickname: "B", points: 40, createdAt: 200 },
+    { nickname: "A", points: 80, createdAt: 300 },
+    { nickname: "C", points: 80, createdAt: 100 }
+  ],
+  2
+);
+assert.strictEqual(sorted.length, 2, "Should respect limit");
+assert.strictEqual(sorted[0].nickname, "C", "Higher points and earlier timestamp wins tie");
+assert.strictEqual(sorted[1].nickname, "A");
+
+console.log("All WellScape unit checks passed!");

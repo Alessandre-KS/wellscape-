@@ -1,0 +1,1223 @@
+(function (root) {
+  "use strict";
+
+  var STORAGE_KEYS = {
+    SESSION: "wellscape_session_v1",
+    LOCAL_BOARD: "wellscape_local_board_v1",
+    MOCK_GLOBAL: "wellscape_mock_global_v1",
+    BOOTH_URL: "wellscape_booth_url_v1"
+  };
+
+  var QUIZ_QUESTIONS = [
+    {
+      id: "sleep",
+      pillar: "Sleep & Recovery",
+      question: "How rested do you usually feel when waking up for your day?",
+      tip: "Aim for a consistent wind-down cue 30 minutes before bed—dimming screens helps your body reset naturally.",
+      options: [
+        { label: "7–9 hours of solid sleep; I wake up refreshed", score: 25, tag: "Optimal" },
+        { label: "6–7 hours; mostly okay with slight grogginess", score: 18, tag: "Steady" },
+        { label: "Irregular sleep; often tired by midday", score: 10, tag: "Needs care" },
+        { label: "Under 5 hours or restless most nights", score: 5, tag: "Priority" }
+      ]
+    },
+    {
+      id: "hydration",
+      pillar: "Daily Hydration",
+      question: "How much plain water do you typically drink during a busy day?",
+      tip: "Keep a glass or bottle beside your workspace and take three sips every time you switch tasks.",
+      options: [
+        { label: "7–8+ glasses steadily throughout the day", score: 25, tag: "Optimal" },
+        { label: "5–6 glasses, mostly around meals", score: 18, tag: "Steady" },
+        { label: "2–4 glasses; I rely mostly on coffee or tea", score: 10, tag: "Needs care" },
+        { label: "1 glass or less; I frequently forget to drink", score: 5, tag: "Priority" }
+      ]
+    },
+    {
+      id: "movement",
+      pillar: "Movement & Posture",
+      question: "How often do you step away from screens to move or stretch?",
+      tip: "Try a 60-second shoulder and neck stretch after every hour of desk or screen work.",
+      options: [
+        { label: "30+ minutes of active movement plus regular stretch breaks", score: 25, tag: "Optimal" },
+        { label: "Light walking or occasional stretches during the day", score: 18, tag: "Steady" },
+        { label: "Mostly seated, with only brief walks", score: 10, tag: "Needs care" },
+        { label: "Seated for hours at a time with almost no breaks", score: 5, tag: "Priority" }
+      ]
+    },
+    {
+      id: "stress",
+      pillar: "Stress & Mental Load",
+      question: "How manageable has your daily stress level felt this week?",
+      tip: "Use a 30-second box breathing pause (4s inhale, 4s hold, 4s exhale) between responsibilities to lower tension.",
+      options: [
+        { label: "Calm and balanced; I have reliable ways to unwind", score: 25, tag: "Optimal" },
+        { label: "Manageable, though busy schedules spike tension", score: 18, tag: "Steady" },
+        { label: "Frequently overwhelmed with little downtime", score: 10, tag: "Needs care" },
+        { label: "Constantly drained or running on empty", score: 5, tag: "Priority" }
+      ]
+    }
+  ];
+
+  var PLANT_STAGES = [
+    {
+      stage: 1,
+      name: "Dormant Seed",
+      minPoints: 0,
+      nextThreshold: 20,
+      nextName: "Green Sprout",
+      caption: "Your wellness seed is nestled in rich soil. Complete the check or an activity to sprout!"
+    },
+    {
+      stage: 2,
+      name: "Green Sprout",
+      minPoints: 20,
+      nextThreshold: 40,
+      nextName: "Thriving Sapling",
+      caption: "First fresh leaves! Keep nurturing with breathwork, water, or stretches."
+    },
+    {
+      stage: 3,
+      name: "Thriving Sapling",
+      minPoints: 40,
+      nextThreshold: 60,
+      nextName: "Flowering Bud",
+      caption: "Strong roots and steady stems—your daily habits are taking hold."
+    },
+    {
+      stage: 4,
+      name: "Flowering Bud",
+      minPoints: 60,
+      nextThreshold: 80,
+      nextName: "Radiant Tree",
+      caption: "Vibrant petals are opening! One more activity brings full bloom."
+    },
+    {
+      stage: 5,
+      name: "Radiant Tree",
+      minPoints: 80,
+      nextThreshold: null,
+      nextName: null,
+      caption: "Full sanctuary bloom! Your mind, body, and virtual garden are flourishing."
+    }
+  ];
+
+  var STRETCHES = [
+    {
+      id: "neck",
+      title: "Neck Tilt Release",
+      desc: "Sit tall, relax your shoulders, and gently tilt your right ear toward your right shoulder for 10s, then switch sides.",
+      svg: '<svg viewBox="0 0 90 90" width="84" height="84" fill="none"><circle cx="45" cy="28" r="13" fill="#E6F0E9" stroke="#446B51" stroke-width="2.5"/><path d="M24 68C24 53 33 46 45 46C57 46 66 53 66 68" stroke="#608C6E" stroke-width="3" stroke-linecap="round"/><path d="M26 24C20 27 19 35 24 39" stroke="#E4A853" stroke-width="2.5" stroke-linecap="round"/><path d="M64 24C70 27 71 35 66 39" stroke="#E4A853" stroke-width="2.5" stroke-linecap="round"/></svg>'
+    },
+    {
+      id: "shoulder",
+      title: "Shoulder Roll Reset",
+      desc: "Lift both shoulders up toward your ears, roll them slowly backward and down in big circles to release upper-back tension.",
+      svg: '<svg viewBox="0 0 90 90" width="84" height="84" fill="none"><circle cx="45" cy="26" r="12" fill="#E6F0E9" stroke="#446B51" stroke-width="2.5"/><path d="M22 68C22 51 32 45 45 45C58 45 68 51 68 68" stroke="#608C6E" stroke-width="3" stroke-linecap="round"/><path d="M20 42A10 10 0 1 1 30 52" stroke="#E4A853" stroke-width="2.5" stroke-linecap="round"/><path d="M70 42A10 10 0 1 0 60 52" stroke="#E4A853" stroke-width="2.5" stroke-linecap="round"/></svg>'
+    },
+    {
+      id: "wrist",
+      title: "Wrist & Finger Stretch",
+      desc: "Extend one arm forward with palm facing out, gently pull fingers back with your other hand for 10s, then switch hands.",
+      svg: '<svg viewBox="0 0 90 90" width="84" height="84" fill="none"><path d="M18 54H48L58 34" stroke="#446B51" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M58 34L66 28M58 34L68 35M58 34L65 42" stroke="#608C6E" stroke-width="2.5" stroke-linecap="round"/><path d="M40 30C47 26 55 26 60 30" stroke="#6EA8C7" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="3 3"/></svg>'
+    }
+  ];
+
+  var HYDRATION_TIPS = [
+    "Keep a reusable bottle within arm’s reach while working or studying.",
+    "Even mild hydration dips can trigger afternoon fatigue and headaches.",
+    "Pair every cup of coffee or tea with one glass of plain water.",
+    "Cool or room-temperature water helps refresh focus between tasks."
+  ];
+
+  var SEED_MOCK_GLOBAL = [
+    { id: "seed-1", nickname: "SageBloom", points: 95, stage: 5, stageName: "Radiant Tree", createdAt: 1700000001000 },
+    { id: "seed-2", nickname: "MorningDew", points: 85, stage: 5, stageName: "Radiant Tree", createdAt: 1700000002000 },
+    { id: "seed-3", nickname: "ZenCat", points: 75, stage: 4, stageName: "Flowering Bud", createdAt: 1700000003000 },
+    { id: "seed-4", nickname: "CalmCloud", points: 60, stage: 4, stageName: "Flowering Bud", createdAt: 1700000004000 },
+    { id: "seed-5", nickname: "SunnySprout", points: 45, stage: 3, stageName: "Thriving Sapling", createdAt: 1700000005000 },
+    { id: "seed-6", nickname: "BreatheEasy", points: 35, stage: 2, stageName: "Green Sprout", createdAt: 1700000006000 }
+  ];
+
+  function evaluateQuiz(answers) {
+    var total = 0;
+    var pillarScores = [];
+    for (var i = 0; i < QUIZ_QUESTIONS.length; i++) {
+      var q = QUIZ_QUESTIONS[i];
+      var chosenIdx = answers && typeof answers[q.id] === "number" ? answers[q.id] : 3;
+      var option = q.options[chosenIdx] || q.options[q.options.length - 1];
+      total += option.score;
+      pillarScores.push({
+        id: q.id,
+        pillar: q.pillar,
+        score: option.score,
+        max: 25,
+        tag: option.tag,
+        tip: q.tip
+      });
+    }
+
+    var sortedLowest = pillarScores.slice().sort(function (a, b) {
+      return a.score - b.score;
+    });
+
+    var tips = [];
+    for (var j = 0; j < sortedLowest.length && tips.length < 3; j++) {
+      if (sortedLowest[j].score < 25 || tips.length < 2) {
+        tips.push(sortedLowest[j].pillar + ": " + sortedLowest[j].tip);
+      }
+    }
+
+    return {
+      score: Math.max(0, Math.min(100, total)),
+      pillarScores: pillarScores,
+      tips: tips
+    };
+  }
+
+  function getPlantStage(points) {
+    var safePts = Math.max(0, Number(points) || 0);
+    var active = PLANT_STAGES[0];
+    for (var i = 0; i < PLANT_STAGES.length; i++) {
+      if (safePts >= PLANT_STAGES[i].minPoints) {
+        active = PLANT_STAGES[i];
+      }
+    }
+
+    var progressPercent = 100;
+    if (active.nextThreshold !== null) {
+      var span = active.nextThreshold - active.minPoints;
+      progressPercent = Math.min(100, Math.max(0, Math.round(((safePts - active.minPoints) / span) * 100)));
+    }
+
+    return {
+      stage: active.stage,
+      name: active.name,
+      minPoints: active.minPoints,
+      nextThreshold: active.nextThreshold,
+      nextName: active.nextName,
+      progressPercent: progressPercent,
+      caption: active.caption
+    };
+  }
+
+  function sanitizeNickname(raw) {
+    if (typeof raw !== "string") {
+      return { valid: false, value: "", error: "Please enter a nickname." };
+    }
+    // Strip ASCII control characters and normalize whitespace
+    var cleaned = raw.replace(/[\u0000-\u001F\u007F]/g, "").replace(/\s+/g, " ").trim();
+    if (cleaned.length < 2) {
+      return { valid: false, value: cleaned, error: "Nickname must be at least 2 characters." };
+    }
+    if (cleaned.length > 16) {
+      cleaned = cleaned.slice(0, 16).trim();
+    }
+    return { valid: true, value: cleaned, error: "" };
+  }
+
+  function sortLeaderboard(entries, limit) {
+    var max = typeof limit === "number" ? limit : 10;
+    if (!Array.isArray(entries)) return [];
+    return entries
+      .slice()
+      .sort(function (a, b) {
+        var diff = (Number(b.points) || 0) - (Number(a.points) || 0);
+        if (diff !== 0) return diff;
+        return (Number(a.createdAt) || 0) - (Number(b.createdAt) || 0);
+      })
+      .slice(0, max);
+  }
+
+  var exported = {
+    QUIZ_QUESTIONS: QUIZ_QUESTIONS,
+    PLANT_STAGES: PLANT_STAGES,
+    evaluateQuiz: evaluateQuiz,
+    getPlantStage: getPlantStage,
+    sanitizeNickname: sanitizeNickname,
+    sortLeaderboard: sortLeaderboard
+  };
+
+  if (typeof module !== "undefined" && module.exports) {
+    module.exports = exported;
+  }
+
+  if (typeof window === "undefined" || typeof document === "undefined") {
+    return;
+  }
+
+  // --- Browser Runtime Below ---
+
+  function defaultSession() {
+    return {
+      quizCompleted: false,
+      seedPlanted: false,
+      quizAnswers: {},
+      quizResult: null,
+      points: 0,
+      sunPoints: 0,
+      waterPoints: 0,
+      vitalityPoints: 0,
+      hydrationGlasses: 0,
+      completedStretches: [],
+      lastSubmittedNickname: ""
+    };
+  }
+
+  var state = {
+    currentView: "home",
+    quizIndex: 0,
+    activeActivity: "breathing",
+    breathingDuration: 30,
+    breathingRemaining: 30,
+    breathingInterval: null,
+    stretchIndex: 0,
+    stretchRemaining: 20,
+    stretchInterval: null,
+    boardScope: "global",
+    boothOpen: false,
+    firebaseDb: null,
+    firebaseMode: "offline",
+    globalEntries: [],
+    session: loadSession()
+  };
+
+  function safeReadJSON(key, fallback) {
+    try {
+      var raw = window.localStorage.getItem(key);
+      if (!raw) return fallback;
+      return JSON.parse(raw);
+    } catch (err) {
+      return fallback;
+    }
+  }
+
+  function safeWriteJSON(key, val) {
+    try {
+      window.localStorage.setItem(key, JSON.stringify(val));
+    } catch (err) {
+      // Ignore quota or private-browsing storage errors
+    }
+  }
+
+  function loadSession() {
+    var saved = safeReadJSON(STORAGE_KEYS.SESSION, null);
+    if (!saved || typeof saved !== "object") return defaultSession();
+    var base = defaultSession();
+    for (var k in base) {
+      if (Object.prototype.hasOwnProperty.call(saved, k)) {
+        base[k] = saved[k];
+      }
+    }
+    return base;
+  }
+
+  function saveSession() {
+    safeWriteJSON(STORAGE_KEYS.SESSION, state.session);
+  }
+
+  function clearActivityTimers() {
+    if (state.breathingInterval) {
+      window.clearInterval(state.breathingInterval);
+      state.breathingInterval = null;
+    }
+    if (state.stretchInterval) {
+      window.clearInterval(state.stretchInterval);
+      state.stretchInterval = null;
+    }
+  }
+
+  function playGentleChime() {
+    try {
+      var AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      var ctx = new AudioCtx();
+      var notes = [523.25, 659.25, 783.99];
+      notes.forEach(function (freq, idx) {
+        var osc = ctx.createOscillator();
+        var gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.value = freq;
+        var start = ctx.currentTime + idx * 0.09;
+        gain.gain.setValueAtTime(0.001, start);
+        gain.gain.exponentialRampToValueAtTime(0.06, start + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.45);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(start);
+        osc.stop(start + 0.46);
+      });
+    } catch (err) {
+      // Fail silently if Web Audio is blocked or unavailable
+    }
+  }
+
+  function showToast(message, celebrate) {
+    var container = document.getElementById("toast-container");
+    if (!container) return;
+    var toast = document.createElement("div");
+    toast.className = "toast" + (celebrate ? " toast-celebrate" : "");
+    toast.textContent = message;
+    container.appendChild(toast);
+    window.setTimeout(function () {
+      if (toast.parentNode) toast.parentNode.removeChild(toast);
+    }, 3200);
+  }
+
+  function triggerSparkles() {
+    var layer = document.getElementById("sparkle-layer");
+    if (!layer) return;
+    layer.textContent = "";
+    var colors = ["#608C6E", "#E4A853", "#6EA8C7", "#C97B63"];
+    for (var i = 0; i < 14; i++) {
+      var dot = document.createElement("span");
+      dot.className = "sparkle-burst";
+      var angle = (Math.PI * 2 * i) / 14;
+      var dist = 50 + Math.random() * 55;
+      dot.style.left = "50%";
+      dot.style.top = "45%";
+      dot.style.background = colors[i % colors.length];
+      dot.style.setProperty("--tx", Math.round(Math.cos(angle) * dist) + "px");
+      dot.style.setProperty("--ty", Math.round(Math.sin(angle) * dist) + "px");
+      layer.appendChild(dot);
+    }
+  }
+
+  function renderPlantSVG(stageNum) {
+    var pot =
+      '<path d="M74 148H146L138 186C137 190 134 192 130 192H90C86 192 83 190 82 186L74 148Z" fill="#C97B63"/>' +
+      '<rect x="68" y="138" width="84" height="14" rx="7" fill="#D98E76"/>' +
+      '<ellipse cx="110" cy="138" rx="34" ry="5" fill="#7D5C48"/>';
+
+    if (stageNum === 1) {
+      return '<svg viewBox="0 0 220 210">' + pot +
+        '<ellipse cx="110" cy="133" rx="10" ry="7" fill="#A57B52"/>' +
+        '<path d="M110 126C110 121 114 118 117 118" stroke="#608C6E" stroke-width="2.5" stroke-linecap="round"/>' +
+        '</svg>';
+    }
+    if (stageNum === 2) {
+      return '<svg viewBox="0 0 220 210">' + pot +
+        '<g class="plant-sway">' +
+        '<path d="M110 138V105" stroke="#446B51" stroke-width="4" stroke-linecap="round"/>' +
+        '<path d="M110 112C110 98 124 91 134 95C132 108 122 115 110 115" fill="#608C6E"/>' +
+        '<path d="M110 118C110 104 96 97 86 101C88 114 98 121 110 121" fill="#81AD8E"/>' +
+        '</g></svg>';
+    }
+    if (stageNum === 3) {
+      return '<svg viewBox="0 0 220 210">' + pot +
+        '<g class="plant-sway">' +
+        '<path d="M110 138V80" stroke="#446B51" stroke-width="4.5" stroke-linecap="round"/>' +
+        '<path d="M110 118C110 100 132 90 148 94C144 112 128 122 110 122" fill="#608C6E"/>' +
+        '<path d="M110 105C110 88 88 78 72 82C76 100 92 109 110 109" fill="#81AD8E"/>' +
+        '<path d="M110 88C110 73 125 65 138 68C135 82 122 90 110 90" fill="#608C6E"/>' +
+        '</g></svg>';
+    }
+    if (stageNum === 4) {
+      return '<svg viewBox="0 0 220 210">' + pot +
+        '<g class="plant-sway">' +
+        '<path d="M110 138V72" stroke="#446B51" stroke-width="5" stroke-linecap="round"/>' +
+        '<path d="M110 116C110 96 135 86 154 90C150 110 132 121 110 121" fill="#608C6E"/>' +
+        '<path d="M110 102C110 82 85 72 66 77C70 97 88 107 110 107" fill="#81AD8E"/>' +
+        '<circle cx="110" cy="60" r="14" fill="#FDF4E3" stroke="#E4A853" stroke-width="2.5"/>' +
+        '<circle cx="96" cy="64" r="9" fill="#FBE5B8"/>' +
+        '<circle cx="124" cy="64" r="9" fill="#FBE5B8"/>' +
+        '<circle cx="110" cy="60" r="7" fill="#E4A853"/>' +
+        '</g></svg>';
+    }
+    return '<svg viewBox="0 0 220 210">' +
+      '<circle cx="110" cy="72" r="56" fill="#FDF4E3" opacity="0.75"/>' +
+      pot +
+      '<g class="plant-sway">' +
+      '<path d="M110 138V72" stroke="#6E4E3B" stroke-width="8" stroke-linecap="round"/>' +
+      '<path d="M110 96L86 78M110 90L134 74" stroke="#6E4E3B" stroke-width="4.5" stroke-linecap="round"/>' +
+      '<circle cx="110" cy="56" r="32" fill="#608C6E"/>' +
+      '<circle cx="80" cy="72" r="24" fill="#81AD8E"/>' +
+      '<circle cx="140" cy="72" r="24" fill="#608C6E"/>' +
+      '<circle cx="96" cy="48" r="5.5" fill="#FDF4E3"/>' +
+      '<circle cx="128" cy="54" r="5.5" fill="#E4A853"/>' +
+      '<circle cx="82" cy="74" r="4.5" fill="#FDF4E3"/>' +
+      '<circle cx="136" cy="76" r="4.5" fill="#FDF4E3"/>' +
+      '<path d="M52 48C56 44 62 46 60 52C58 55 52 54 52 48Z" fill="#6EA8C7"/>' +
+      '<path d="M164 42C168 38 174 40 172 46C170 49 164 48 164 42Z" fill="#E4A853"/>' +
+      '</g></svg>';
+  }
+
+  function addGardenPoints(amount, category, label) {
+    var prevStage = getPlantStage(state.session.points).stage;
+    state.session.points += amount;
+    if (category === "sun") state.session.sunPoints += amount;
+    if (category === "water") state.session.waterPoints += amount;
+    if (category === "vitality") state.session.vitalityPoints += amount;
+    saveSession();
+
+    var nextStage = getPlantStage(state.session.points);
+    updateAllViews();
+
+    if (nextStage.stage > prevStage) {
+      triggerSparkles();
+      playGentleChime();
+      showToast("Plant evolved to " + nextStage.name + "!", true);
+    } else {
+      showToast("+" + amount + " pts (" + label + ")");
+    }
+  }
+
+  function switchView(viewName) {
+    clearActivityTimers();
+    resetBreathingUI();
+    resetStretchUI();
+
+    state.currentView = viewName;
+    var views = document.querySelectorAll(".view");
+    views.forEach(function (v) {
+      v.hidden = v.id !== "view-" + viewName;
+    });
+
+    var tabs = document.querySelectorAll(".nav-tab");
+    tabs.forEach(function (t) {
+      t.classList.toggle("active", t.dataset.view === viewName);
+    });
+
+    if (viewName === "quiz") renderQuizStep();
+    if (viewName === "results") renderResults();
+    if (viewName === "garden") renderGarden();
+    if (viewName === "leaderboard") {
+      renderLeaderboardSummary();
+      refreshLeaderboards();
+    }
+  }
+
+  function renderQuizStep() {
+    var q = QUIZ_QUESTIONS[state.quizIndex];
+    var total = QUIZ_QUESTIONS.length;
+    var pct = Math.round(((state.quizIndex + 1) / total) * 100);
+
+    document.getElementById("quiz-pillar-label").textContent = q.pillar;
+    document.getElementById("quiz-step-text").textContent = "Question " + (state.quizIndex + 1) + " of " + total;
+    document.getElementById("quiz-progress-fill").style.width = pct + "%";
+    document.getElementById("quiz-progressbar").setAttribute("aria-valuenow", String(pct));
+    document.getElementById("quiz-question-text").textContent = q.question;
+
+    var list = document.getElementById("quiz-options-list");
+    list.textContent = "";
+    var selectedIdx = state.session.quizAnswers[q.id];
+
+    q.options.forEach(function (opt, idx) {
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "quiz-option" + (selectedIdx === idx ? " selected" : "");
+      btn.setAttribute("role", "radio");
+      btn.setAttribute("aria-checked", selectedIdx === idx ? "true" : "false");
+
+      var labelSpan = document.createElement("span");
+      labelSpan.textContent = opt.label;
+      var tagSpan = document.createElement("span");
+      tagSpan.className = "quiz-option-tag";
+      tagSpan.textContent = opt.tag;
+
+      btn.appendChild(labelSpan);
+      btn.appendChild(tagSpan);
+
+      btn.addEventListener("click", function () {
+        state.session.quizAnswers[q.id] = idx;
+        saveSession();
+        renderQuizStep();
+      });
+      list.appendChild(btn);
+    });
+
+    var prevBtn = document.getElementById("quiz-prev-btn");
+    var nextBtn = document.getElementById("quiz-next-btn");
+    prevBtn.disabled = state.quizIndex === 0;
+    nextBtn.disabled = typeof selectedIdx !== "number";
+    nextBtn.textContent = state.quizIndex === total - 1 ? "See My Results" : "Next Question";
+  }
+
+  function renderResults() {
+    var result = state.session.quizResult || evaluateQuiz(state.session.quizAnswers);
+    state.session.quizResult = result;
+    state.session.quizCompleted = true;
+    saveSession();
+
+    document.getElementById("results-score-value").textContent = String(result.score);
+    var circumference = 2 * Math.PI * 58;
+    var offset = circumference - (result.score / 100) * circumference;
+    document.getElementById("results-score-arc").style.strokeDashoffset = String(offset);
+
+    var heading = document.getElementById("results-heading");
+    if (result.score >= 80) heading.textContent = "Thriving daily rhythm!";
+    else if (result.score >= 55) heading.textContent = "Solid base with room to bloom.";
+    else heading.textContent = "A fresh start for healthier habits!";
+
+    var breakdown = document.getElementById("results-pillars-breakdown");
+    breakdown.textContent = "";
+    result.pillarScores.forEach(function (item) {
+      var card = document.createElement("div");
+      card.className = "pillar-stat";
+
+      var head = document.createElement("div");
+      head.className = "pillar-stat-head";
+      var nameEl = document.createElement("span");
+      nameEl.textContent = item.pillar;
+      var valEl = document.createElement("span");
+      valEl.textContent = item.score + "/" + item.max;
+      head.appendChild(nameEl);
+      head.appendChild(valEl);
+
+      var track = document.createElement("div");
+      track.className = "progress-track";
+      var fill = document.createElement("div");
+      fill.className = "progress-fill";
+      fill.style.width = Math.round((item.score / item.max) * 100) + "%";
+      track.appendChild(fill);
+
+      card.appendChild(head);
+      card.appendChild(track);
+      breakdown.appendChild(card);
+    });
+
+    var tipsList = document.getElementById("results-tips-list");
+    tipsList.textContent = "";
+    result.tips.forEach(function (tipText) {
+      var li = document.createElement("li");
+      li.textContent = tipText;
+      tipsList.appendChild(li);
+    });
+
+    var plantBtn = document.getElementById("plant-seed-btn");
+    if (state.session.seedPlanted) {
+      plantBtn.textContent = "Return to Virtual Garden";
+    } else {
+      plantBtn.textContent = "Plant Your Starter Seed (+20 pts)";
+    }
+  }
+
+  function renderGarden() {
+    var stageInfo = getPlantStage(state.session.points);
+    document.getElementById("garden-stage-badge").textContent = "Stage " + stageInfo.stage + " of 5";
+    document.getElementById("garden-heading").textContent = stageInfo.name;
+    document.getElementById("garden-points-total").textContent = String(state.session.points);
+
+    if (stageInfo.nextThreshold !== null) {
+      document.getElementById("garden-next-label").textContent =
+        "Next: " + stageInfo.nextName + " at " + stageInfo.nextThreshold + " pts";
+    } else {
+      document.getElementById("garden-next-label").textContent = "Max Growth Milestone Reached!";
+    }
+    document.getElementById("garden-progress-pct").textContent = stageInfo.progressPercent + "%";
+    document.getElementById("garden-progress-fill").style.width = stageInfo.progressPercent + "%";
+
+    document.getElementById("plant-stage-canvas").innerHTML = renderPlantSVG(stageInfo.stage);
+    document.getElementById("plant-status-caption").textContent = stageInfo.caption;
+
+    document.getElementById("meter-sun-val").textContent = state.session.sunPoints + " pts";
+    document.getElementById("meter-sun-bar").style.width = Math.min(100, state.session.sunPoints * 2) + "%";
+    document.getElementById("meter-water-val").textContent = state.session.waterPoints + " pts";
+    document.getElementById("meter-water-bar").style.width = Math.min(100, Math.round((state.session.waterPoints / 80) * 100)) + "%";
+    document.getElementById("meter-vitality-val").textContent = state.session.vitalityPoints + " pts";
+    document.getElementById("meter-vitality-bar").style.width = Math.min(100, Math.round((state.session.vitalityPoints / 15) * 100)) + "%";
+
+    renderHydrationUI();
+    renderStretchCard();
+  }
+
+  function updateAllViews() {
+    var navPill = document.getElementById("nav-points-pill");
+    if (navPill) navPill.textContent = state.session.points + " pts";
+
+    var homeStartBtn = document.getElementById("home-start-btn");
+    if (homeStartBtn) {
+      homeStartBtn.textContent = state.session.quizCompleted ? "Retake Wellness Check" : "Start 1-Minute Wellness Check";
+    }
+
+    if (state.currentView === "garden") renderGarden();
+    if (state.currentView === "leaderboard") renderLeaderboardSummary();
+  }
+
+  // --- Activities: Breathing ---
+  function resetBreathingUI() {
+    state.breathingRemaining = state.breathingDuration;
+    var circle = document.getElementById("breathing-circle");
+    var phaseEl = document.getElementById("breathing-phase");
+    var timerEl = document.getElementById("breathing-timer");
+    var startBtn = document.getElementById("breathing-start-btn");
+    if (!circle) return;
+    circle.classList.remove("phase-inhale", "phase-hold", "phase-exhale");
+    phaseEl.textContent = "Ready";
+    timerEl.textContent = state.breathingRemaining + "s";
+    startBtn.disabled = false;
+    startBtn.textContent = "Start Breathing (+15 Sun)";
+  }
+
+  function startBreathing() {
+    if (state.breathingInterval) return;
+    var startBtn = document.getElementById("breathing-start-btn");
+    var circle = document.getElementById("breathing-circle");
+    var phaseEl = document.getElementById("breathing-phase");
+    var timerEl = document.getElementById("breathing-timer");
+
+    state.breathingRemaining = state.breathingDuration;
+    var elapsed = 0;
+    startBtn.disabled = true;
+    startBtn.textContent = "Breathing in progress...";
+
+    function tickPhase() {
+      var mod = elapsed % 12;
+      circle.classList.remove("phase-inhale", "phase-hold", "phase-exhale");
+      if (mod < 4) {
+        phaseEl.textContent = "Inhale";
+        circle.classList.add("phase-inhale");
+      } else if (mod < 8) {
+        phaseEl.textContent = "Hold";
+        circle.classList.add("phase-hold");
+      } else {
+        phaseEl.textContent = "Exhale";
+        circle.classList.add("phase-exhale");
+      }
+      timerEl.textContent = state.breathingRemaining + "s";
+    }
+
+    tickPhase();
+    state.breathingInterval = window.setInterval(function () {
+      elapsed += 1;
+      state.breathingRemaining -= 1;
+      if (state.breathingRemaining <= 0) {
+        clearActivityTimers();
+        resetBreathingUI();
+        addGardenPoints(15, "sun", "Breathing Session");
+        return;
+      }
+      tickPhase();
+    }, 1000);
+  }
+
+  // --- Activities: Hydration ---
+  function renderHydrationUI() {
+    var count = state.session.hydrationGlasses || 0;
+    var pill = document.getElementById("hydration-count-pill");
+    var waterRect = document.getElementById("water-level-rect");
+    var tipEl = document.getElementById("hydration-tip-text");
+    if (pill) pill.textContent = count + " / 8 glasses";
+    if (waterRect) {
+      var ratio = Math.min(8, count) / 8;
+      var yPos = 156 - Math.round(ratio * 124);
+      waterRect.setAttribute("y", String(yPos));
+    }
+    if (tipEl) {
+      tipEl.textContent = "Tip: " + HYDRATION_TIPS[count % HYDRATION_TIPS.length];
+    }
+  }
+
+  function logWaterGlass() {
+    var glasses = state.session.hydrationGlasses || 0;
+    state.session.hydrationGlasses = glasses + 1;
+    if (glasses < 8) {
+      addGardenPoints(10, "water", "Hydration Glass");
+    } else {
+      saveSession();
+      renderHydrationUI();
+      showToast("Logged another glass! Daily water bonus already maxed.");
+    }
+  }
+
+  // --- Activities: Desk Stretches ---
+  function resetStretchUI() {
+    state.stretchRemaining = 20;
+    var timerEl = document.getElementById("stretch-timer");
+    var startBtn = document.getElementById("stretch-start-btn");
+    if (timerEl) timerEl.textContent = "20s";
+    if (startBtn) {
+      startBtn.disabled = false;
+      startBtn.textContent = "Start 20s Stretch";
+    }
+  }
+
+  function renderStretchCard() {
+    var s = STRETCHES[state.stretchIndex];
+    var doneList = state.session.completedStretches || [];
+    document.getElementById("stretch-progress-pill").textContent = doneList.length + " / 3 done";
+    document.getElementById("stretch-title").textContent = s.title;
+    document.getElementById("stretch-desc").textContent = s.desc;
+    document.getElementById("stretch-visual").innerHTML = s.svg;
+
+    var btns = document.querySelectorAll(".stretch-step-btn");
+    btns.forEach(function (btn, idx) {
+      btn.classList.toggle("active", idx === state.stretchIndex);
+      btn.classList.toggle("done", doneList.indexOf(STRETCHES[idx].id) !== -1);
+    });
+  }
+
+  function startStretch() {
+    if (state.stretchInterval) return;
+    var startBtn = document.getElementById("stretch-start-btn");
+    var timerEl = document.getElementById("stretch-timer");
+    var currentStretch = STRETCHES[state.stretchIndex];
+
+    state.stretchRemaining = 20;
+    timerEl.textContent = state.stretchRemaining + "s";
+    startBtn.disabled = true;
+    startBtn.textContent = "Stretching...";
+
+    state.stretchInterval = window.setInterval(function () {
+      state.stretchRemaining -= 1;
+      timerEl.textContent = Math.max(0, state.stretchRemaining) + "s";
+      if (state.stretchRemaining <= 0) {
+        clearActivityTimers();
+        resetStretchUI();
+        var doneList = state.session.completedStretches || [];
+        if (doneList.indexOf(currentStretch.id) === -1) {
+          doneList.push(currentStretch.id);
+          state.session.completedStretches = doneList;
+          addGardenPoints(5, "vitality", currentStretch.title);
+        } else {
+          showToast(currentStretch.title + " completed again!");
+        }
+        renderStretchCard();
+      }
+    }, 1000);
+  }
+
+  // --- Leaderboard & Firebase ---
+  function initFirebase() {
+    if (typeof window.isWellScapeFirebaseConfigured !== "function" || !window.isWellScapeFirebaseConfigured()) {
+      state.firebaseMode = "offline";
+      return;
+    }
+    if (typeof firebase === "undefined" || !firebase.firestore) {
+      state.firebaseMode = "offline";
+      return;
+    }
+    try {
+      if (!firebase.apps || firebase.apps.length === 0) {
+        firebase.initializeApp(window.WELLSCAPE_FIREBASE_CONFIG);
+      }
+      state.firebaseDb = firebase.firestore();
+      state.firebaseMode = "live";
+    } catch (err) {
+      state.firebaseDb = null;
+      state.firebaseMode = "offline";
+    }
+  }
+
+  function getMockGlobalEntries() {
+    var stored = safeReadJSON(STORAGE_KEYS.MOCK_GLOBAL, null);
+    if (!Array.isArray(stored) || stored.length === 0) {
+      safeWriteJSON(STORAGE_KEYS.MOCK_GLOBAL, SEED_MOCK_GLOBAL);
+      return SEED_MOCK_GLOBAL.slice();
+    }
+    return stored;
+  }
+
+  function getLocalEntries() {
+    var stored = safeReadJSON(STORAGE_KEYS.LOCAL_BOARD, []);
+    return Array.isArray(stored) ? stored : [];
+  }
+
+  function setStatusPills(isLive) {
+    var text = isLive ? "Cloud Live" : "Demo / Offline Mode";
+    ["firebase-status-pill", "booth-status-pill"].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (!el) return;
+      el.textContent = text;
+      el.classList.toggle("live", isLive);
+    });
+  }
+
+  function renderLeaderboardList(listEl, entries) {
+    if (!listEl) return;
+    listEl.textContent = "";
+    var sorted = sortLeaderboard(entries, 10);
+    if (sorted.length === 0) {
+      var empty = document.createElement("li");
+      empty.className = "lb-empty";
+      empty.textContent = "No entries yet. Grow your plant and be the first on the board!";
+      listEl.appendChild(empty);
+      return;
+    }
+
+    sorted.forEach(function (entry, idx) {
+      var rank = idx + 1;
+      var li = document.createElement("li");
+      li.className = "lb-row" + (rank <= 3 ? " top-" + rank : "");
+
+      var rankEl = document.createElement("span");
+      rankEl.className = "lb-rank";
+      rankEl.textContent = "#" + rank;
+
+      var metaEl = document.createElement("div");
+      metaEl.className = "lb-meta";
+
+      var nameEl = document.createElement("span");
+      nameEl.className = "lb-name";
+      nameEl.textContent = String(entry.nickname || "Gardener");
+
+      var stageEl = document.createElement("span");
+      stageEl.className = "lb-stage";
+      var stageInfo = getPlantStage(entry.points);
+      stageEl.textContent = entry.stageName || stageInfo.name;
+
+      metaEl.appendChild(nameEl);
+      metaEl.appendChild(stageEl);
+
+      var scoreEl = document.createElement("span");
+      scoreEl.className = "lb-score";
+      scoreEl.textContent = (Number(entry.points) || 0) + " pts";
+
+      li.appendChild(rankEl);
+      li.appendChild(metaEl);
+      li.appendChild(scoreEl);
+      listEl.appendChild(li);
+    });
+  }
+
+  function refreshLeaderboards() {
+    var mainList = document.getElementById("leaderboard-list");
+    var boothList = document.getElementById("booth-leaderboard-list");
+
+    if (state.firebaseDb && state.firebaseMode === "live") {
+      state.firebaseDb
+        .collection("leaderboard")
+        .orderBy("points", "desc")
+        .limit(10)
+        .get()
+        .then(function (snapshot) {
+          var docs = [];
+          snapshot.forEach(function (doc) {
+            docs.push(doc.data());
+          });
+          state.globalEntries = docs;
+          setStatusPills(true);
+          renderLeaderboardList(boothList, docs);
+          if (state.boardScope === "global") renderLeaderboardList(mainList, docs);
+        })
+        .catch(function () {
+          setStatusPills(false);
+          var fallback = getMockGlobalEntries();
+          state.globalEntries = fallback;
+          renderLeaderboardList(boothList, fallback);
+          if (state.boardScope === "global") renderLeaderboardList(mainList, fallback);
+        });
+    } else {
+      setStatusPills(false);
+      var mockEntries = getMockGlobalEntries();
+      state.globalEntries = mockEntries;
+      renderLeaderboardList(boothList, mockEntries);
+      if (state.boardScope === "global") {
+        renderLeaderboardList(mainList, mockEntries);
+      }
+    }
+
+    if (state.boardScope === "local") {
+      renderLeaderboardList(mainList, getLocalEntries());
+    }
+  }
+
+  function renderLeaderboardSummary() {
+    var stageInfo = getPlantStage(state.session.points);
+    document.getElementById("lb-your-points").textContent = state.session.points + " pts";
+    document.getElementById("lb-your-stage").textContent = stageInfo.name;
+    var input = document.getElementById("nickname-input");
+    if (input && !input.value && state.session.lastSubmittedNickname) {
+      input.value = state.session.lastSubmittedNickname;
+    }
+  }
+
+  function handleLeaderboardSubmit(evt) {
+    evt.preventDefault();
+    var input = document.getElementById("nickname-input");
+    var feedback = document.getElementById("nickname-feedback");
+    var check = sanitizeNickname(input.value);
+
+    if (!check.valid) {
+      feedback.className = "form-hint error";
+      feedback.textContent = check.error;
+      return;
+    }
+
+    var stageInfo = getPlantStage(state.session.points);
+    var entry = {
+      nickname: check.value,
+      points: state.session.points,
+      stage: stageInfo.stage,
+      stageName: stageInfo.name,
+      createdAt: Date.now()
+    };
+
+    state.session.lastSubmittedNickname = check.value;
+    saveSession();
+
+    // Always store in Local Booth Leaderboard
+    var localList = getLocalEntries();
+    localList.push(entry);
+    safeWriteJSON(STORAGE_KEYS.LOCAL_BOARD, sortLeaderboard(localList, 50));
+
+    // Also store in Mock Global cache so offline demos reflect the new entry immediately
+    var mockList = getMockGlobalEntries();
+    mockList.push(entry);
+    safeWriteJSON(STORAGE_KEYS.MOCK_GLOBAL, sortLeaderboard(mockList, 25));
+
+    if (state.firebaseDb && state.firebaseMode === "live") {
+      var submitBtn = document.getElementById("submit-score-btn");
+      submitBtn.disabled = true;
+      state.firebaseDb
+        .collection("leaderboard")
+        .add(entry)
+        .then(function () {
+          feedback.className = "form-hint";
+          feedback.textContent = "Score posted to Local Booth & Global Cloud!";
+          submitBtn.disabled = false;
+          refreshLeaderboards();
+        })
+        .catch(function () {
+          feedback.className = "form-hint";
+          feedback.textContent = "Saved locally! (Cloud unreachable, cached for demo.)";
+          submitBtn.disabled = false;
+          refreshLeaderboards();
+        });
+    } else {
+      feedback.className = "form-hint";
+      feedback.textContent = "Posted to Local Booth & Demo Global Leaderboard!";
+      refreshLeaderboards();
+    }
+  }
+
+  // --- Booth / Kiosk Mode ---
+  function getSafeBoothUrl() {
+    var saved = "";
+    try {
+      saved = window.localStorage.getItem(STORAGE_KEYS.BOOTH_URL) || "";
+    } catch (err) {
+      saved = "";
+    }
+    var candidate = saved.trim() || window.location.href;
+    return candidate;
+  }
+
+  function updateBoothQR(urlString) {
+    var img = document.getElementById("booth-qr-img");
+    var fallback = document.getElementById("booth-qr-fallback");
+    var urlInput = document.getElementById("booth-url-input");
+    if (!img || !fallback) return;
+
+    var cleanUrl = String(urlString || "").trim();
+    if (urlInput && urlInput.value !== cleanUrl) {
+      urlInput.value = cleanUrl;
+    }
+
+    var isHttp = /^https?:\/\//i.test(cleanUrl);
+    if (!isHttp) {
+      // Allow QR encoding of any text URL if non-empty, or show fallback for file:// default
+      if (cleanUrl.indexOf("file://") === 0 || cleanUrl === "") {
+        img.hidden = true;
+        fallback.hidden = false;
+        return;
+      }
+    }
+
+    img.hidden = false;
+    fallback.hidden = true;
+    img.onerror = function () {
+      img.hidden = true;
+      fallback.hidden = false;
+    };
+    img.src = "https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=8&data=" + encodeURIComponent(cleanUrl);
+  }
+
+  function toggleBoothMode(open) {
+    state.boothOpen = open;
+    var overlay = document.getElementById("view-booth");
+    overlay.hidden = !open;
+    document.body.classList.toggle("booth-active", open);
+    if (open) {
+      updateBoothQR(getSafeBoothUrl());
+      refreshLeaderboards();
+    }
+  }
+
+  function resetVisitorSession() {
+    clearActivityTimers();
+    state.session = defaultSession();
+    state.quizIndex = 0;
+    state.stretchIndex = 0;
+    saveSession();
+
+    var nicknameInput = document.getElementById("nickname-input");
+    var nicknameFeedback = document.getElementById("nickname-feedback");
+    if (nicknameInput) nicknameInput.value = "";
+    if (nicknameFeedback) nicknameFeedback.textContent = "";
+
+    resetBreathingUI();
+    resetStretchUI();
+    updateAllViews();
+    showToast("Ready for a new visitor!");
+  }
+
+  function bindEvents() {
+    document.getElementById("brand-home-btn").addEventListener("click", function () {
+      switchView("home");
+    });
+
+    document.querySelectorAll(".nav-tab").forEach(function (tab) {
+      tab.addEventListener("click", function () {
+        switchView(tab.dataset.view);
+      });
+    });
+
+    document.getElementById("home-start-btn").addEventListener("click", function () {
+      state.quizIndex = 0;
+      switchView("quiz");
+    });
+
+    document.getElementById("home-garden-btn").addEventListener("click", function () {
+      switchView("garden");
+    });
+
+    document.getElementById("quiz-prev-btn").addEventListener("click", function () {
+      if (state.quizIndex > 0) {
+        state.quizIndex -= 1;
+        renderQuizStep();
+      }
+    });
+
+    document.getElementById("quiz-next-btn").addEventListener("click", function () {
+      if (state.quizIndex < QUIZ_QUESTIONS.length - 1) {
+        state.quizIndex += 1;
+        renderQuizStep();
+      } else {
+        state.session.quizResult = evaluateQuiz(state.session.quizAnswers);
+        state.session.quizCompleted = true;
+        saveSession();
+        switchView("results");
+      }
+    });
+
+    document.getElementById("plant-seed-btn").addEventListener("click", function () {
+      if (!state.session.seedPlanted) {
+        state.session.seedPlanted = true;
+        addGardenPoints(20, "vitality", "Starter Seed Planted");
+      }
+      switchView("garden");
+    });
+
+    document.getElementById("retake-quiz-btn").addEventListener("click", function () {
+      state.quizIndex = 0;
+      switchView("quiz");
+    });
+
+    document.getElementById("garden-save-score-btn").addEventListener("click", function () {
+      switchView("leaderboard");
+    });
+
+    document.getElementById("garden-quiz-btn").addEventListener("click", function () {
+      state.quizIndex = 0;
+      switchView("quiz");
+    });
+
+    document.querySelectorAll(".activity-tab").forEach(function (tab) {
+      tab.addEventListener("click", function () {
+        clearActivityTimers();
+        resetBreathingUI();
+        resetStretchUI();
+        var target = tab.dataset.activity;
+        state.activeActivity = target;
+        document.querySelectorAll(".activity-tab").forEach(function (t) {
+          var isActive = t.dataset.activity === target;
+          t.classList.toggle("active", isActive);
+          t.setAttribute("aria-selected", isActive ? "true" : "false");
+        });
+        document.querySelectorAll(".activity-pane").forEach(function (pane) {
+          pane.hidden = pane.id !== "activity-" + target;
+        });
+      });
+    });
+
+    document.querySelectorAll(".duration-toggle .chip-btn").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        if (state.breathingInterval) return;
+        state.breathingDuration = Number(btn.dataset.duration) || 30;
+        document.querySelectorAll(".duration-toggle .chip-btn").forEach(function (b) {
+          b.classList.toggle("active", b === btn);
+        });
+        resetBreathingUI();
+      });
+    });
+
+    document.getElementById("breathing-start-btn").addEventListener("click", startBreathing);
+    document.getElementById("breathing-reset-btn").addEventListener("click", function () {
+      clearActivityTimers();
+      resetBreathingUI();
+    });
+
+    document.getElementById("hydration-drink-btn").addEventListener("click", logWaterGlass);
+
+    document.querySelectorAll(".stretch-step-btn").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        clearActivityTimers();
+        resetStretchUI();
+        state.stretchIndex = Number(btn.dataset.stretch) || 0;
+        renderStretchCard();
+      });
+    });
+
+    document.getElementById("stretch-start-btn").addEventListener("click", startStretch);
+    document.getElementById("stretch-next-btn").addEventListener("click", function () {
+      clearActivityTimers();
+      resetStretchUI();
+      state.stretchIndex = (state.stretchIndex + 1) % STRETCHES.length;
+      renderStretchCard();
+    });
+
+    document.getElementById("leaderboard-form").addEventListener("submit", handleLeaderboardSubmit);
+
+    document.querySelectorAll(".board-tab").forEach(function (tab) {
+      tab.addEventListener("click", function () {
+        state.boardScope = tab.dataset.scope;
+        document.querySelectorAll(".board-tab").forEach(function (t) {
+          var isActive = t.dataset.scope === state.boardScope;
+          t.classList.toggle("active", isActive);
+          t.setAttribute("aria-selected", isActive ? "true" : "false");
+        });
+        refreshLeaderboards();
+      });
+    });
+
+    document.getElementById("refresh-board-btn").addEventListener("click", refreshLeaderboards);
+    document.getElementById("booth-refresh-btn").addEventListener("click", refreshLeaderboards);
+
+    document.getElementById("enter-booth-btn").addEventListener("click", function () {
+      toggleBoothMode(true);
+    });
+    document.getElementById("exit-booth-btn").addEventListener("click", function () {
+      toggleBoothMode(false);
+    });
+
+    document.getElementById("booth-new-visitor-btn").addEventListener("click", function () {
+      resetVisitorSession();
+    });
+
+    document.getElementById("booth-try-here-btn").addEventListener("click", function () {
+      resetVisitorSession();
+      toggleBoothMode(false);
+      switchView("quiz");
+    });
+
+    document.getElementById("booth-url-save-btn").addEventListener("click", function () {
+      var val = document.getElementById("booth-url-input").value.trim();
+      try {
+        window.localStorage.setItem(STORAGE_KEYS.BOOTH_URL, val);
+      } catch (err) {
+        // Ignore storage error
+      }
+      updateBoothQR(val);
+      showToast("Booth QR URL updated!");
+    });
+  }
+
+  document.addEventListener("DOMContentLoaded", function () {
+    initFirebase();
+    bindEvents();
+    updateAllViews();
+    renderGarden();
+    refreshLeaderboards();
+  });
+})(typeof window !== "undefined" ? window : global);

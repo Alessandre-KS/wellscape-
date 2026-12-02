@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WellScape — Interactive Wellness &amp; Virtual Garden</title>
+  <meta name="description" content="Turn everyday self-care into a rewarding, living game. Check your daily habits, nurture a growing virtual plant, and climb the wellness leaderboard.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+  <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script defer src="js/firebase-config.js"></script>
+  <script defer src="js/app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <header class="topbar" id="topbar">
+    <div class="container topbar-inner">
+      <button type="button" class="brand" id="brand-home-btn" aria-label="WellScape Home">
+        <span class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="28" height="28" fill="none">
+            <circle cx="16" cy="16" r="15" fill="#E6F0E9" stroke="#608C6E" stroke-width="1.5"/>
+            <path d="M16 24V13" stroke="#446B51" stroke-width="2.2" stroke-linecap="round"/>
+            <path d="M16 14C16 10 20 8 24 8C24 12 21 15 16 15" fill="#608C6E"/>
+            <path d="M16 17C16 13 12 11 8 11C8 15 11 18 16 18" fill="#81AD8E"/>
+          </svg>
+        </span>
+        <span class="brand-text">WellScape</span>
+      </button>
+
+      <nav class="nav-tabs" aria-label="Main navigation">
+        <button type="button" class="nav-tab active" data-view="home">Home</button>
+        <button type="button" class="nav-tab" data-view="quiz">Quiz</button>
+        <button type="button" class="nav-tab" data-view="garden">Garden</button>
+        <button type="button" class="nav-tab" data-view="leaderboard">Leaderboard</button>
+      </nav>
+
+      <div class="topbar-actions">
+        <span class="pill pill-points" id="nav-points-pill" title="Your current garden points">0 pts</span>
+        <button type="button" class="btn btn-outline btn-sm" id="enter-booth-btn">Booth Mode</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="container main-shell">
+    <!-- VIEW 1: LANDING / HOME -->
+    <section id="view-home" class="view active" aria-labelledby="home-heading">
+      <div class="hero card">
+        <div class="hero-copy">
+          <span class="eyebrow">Interactive Gamified Wellness Platform</span>
+          <h1 id="home-heading">Turn everyday self-care into a living sanctuary.</h1>
+          <p class="lead">
+            WellScape pairs a 1-minute daily habits check with an evolving virtual garden—helping anyone balance sleep, hydration, movement, and stress without tedious logs or guilt trips.
+          </p>
+          <div class="hero-cta-row">
+            <button type="button" class="btn btn-primary btn-lg" id="home-start-btn">Start 1-Minute Wellness Check</button>
+            <button type="button" class="btn btn-soft btn-lg" id="home-garden-btn">Visit Virtual Garden</button>
+          </div>
+          <p class="hero-note">Zero sign-up required. Takes under 2 minutes to grow your first plant.</p>
+        </div>
+        <div class="hero-visual" aria-hidden="true">
+          <div class="hero-illustration-card">
+            <svg viewBox="0 0 220 220" width="210" height="210" fill="none">
+              <circle cx="110" cy="110" r="92" fill="#E6F0E9"/>
+              <circle cx="164" cy="58" r="22" fill="#FDF4E3" stroke="#E4A853" stroke-width="2"/>
+              <circle cx="164" cy="58" r="12" fill="#E4A853" opacity="0.8"/>
+              <path d="M72 146H148L139 186C138 190 135 192 131 192H89C85 192 82 190 81 186L72 146Z" fill="#C97B63"/>
+              <rect x="66" y="136" width="88" height="14" rx="7" fill="#D98E76"/>
+              <path d="M110 136V76" stroke="#446B51" stroke-width="5" stroke-linecap="round"/>
+              <path d="M110 112C110 92 134 80 154 84C152 104 132 118 110 118" fill="#608C6E"/>
+              <path d="M110 98C110 80 86 68 68 74C70 94 88 106 110 106" fill="#81AD8E"/>
+              <circle cx="110" cy="64" r="16" fill="#FDF4E3" stroke="#E4A853" stroke-width="2"/>
+              <circle cx="110" cy="64" r="7" fill="#E4A853"/>
+              <path d="M54 108C58 108 60 112 60 116C60 120 57 123 54 123C51 123 48 120 48 116C48 112 50 108 54 108Z" fill="#6EA8C7"/>
+            </svg>
+            <div class="hero-stage-caption">
+              <span class="badge badge-sage">5 Growth Stages</span>
+              <span>Seed &rarr; Radiant Tree</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="story-grid">
+        <article class="card story-card">
+          <h2>What is WellScape?</h2>
+          <p>An interactive wellness platform built to turn daily self-care into a rewarding game—helping you check your habits, de-stress, and recharge mind and body in just a few minutes.</p>
+        </article>
+        <article class="card story-card">
+          <h2>Why WellScape?</h2>
+          <p>Most health apps feel like another chore or a lecture on what you’re doing wrong. Every mindful breath, glass of water, and desk stretch here visibly nurtures your digital plant.</p>
+        </article>
+        <article class="card story-card">
+          <h2>About Us</h2>
+          <p>Modern life moves fast. Between long screen hours, irregular sleep, and neglected water bottles, self-care is often sacrificed first. You bring the day; we help you flourish.</p>
+        </article>
+      </div>
+
+      <div class="features-strip">
+        <div class="feature-chip">
+          <span class="feature-dot dot-sage" aria-hidden="true"></span>
+          <div>
+            <strong>4-Pillar Check</strong>
+            <span>Sleep, Water, Movement, Stress</span>
+          </div>
+        </div>
+        <div class="feature-chip">
+          <span class="feature-dot dot-sun" aria-hidden="true"></span>
+          <div>
+            <strong>Evolving Garden</strong>
+            <span>5 visual plant milestones</span>
+          </div>
+        </div>
+        <div class="feature-chip">
+          <span class="feature-dot dot-water" aria-hidden="true"></span>
+          <div>
+            <strong>3 Micro-Activities</strong>
+            <span>Breathing, Hydration, Stretches</span>
+          </div>
+        </div>
+        <div class="feature-chip">
+          <span class="feature-dot dot-earth" aria-hidden="true"></span>
+          <div>
+            <strong>Dual Leaderboard</strong>
+            <span>Local Booth + Global Cloud</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: 4-PILLAR WELLNESS QUIZ -->
+    <section id="view-quiz" class="view" aria-labelledby="quiz-heading" hidden>
+      <div class="card quiz-card">
+        <div class="quiz-header">
+          <div>
+            <span class="eyebrow" id="quiz-pillar-label">Pillar 1 of 4</span>
+            <h1 id="quiz-heading">Daily Habits Check</h1>
+          </div>
+          <span class="pill pill-muted" id="quiz-step-text">Question 1 of 4</span>
+        </div>
+
+        <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="25" id="quiz-progressbar">
+          <div class="progress-fill" id="quiz-progress-fill" style="width: 25%"></div>
+        </div>
+
+        <div class="quiz-body">
+          <h2 class="quiz-question" id="quiz-question-text">Loading question...</h2>
+          <div class="quiz-options" id="quiz-options-list" role="radiogroup" aria-labelledby="quiz-question-text"></div>
+        </div>
+
+        <div class="quiz-footer">
+          <button type="button" class="btn btn-outline" id="quiz-prev-btn">Back</button>
+          <button type="button" class="btn btn-primary" id="quiz-next-btn" disabled>Next Question</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 3: ASSESSMENT RESULTS -->
+    <section id="view-results" class="view" aria-labelledby="results-heading" hidden>
+      <div class="card results-card">
+        <div class="results-top">
+          <div class="score-ring-wrap">
+            <svg class="score-ring" viewBox="0 0 140 140" width="140" height="140" aria-hidden="true">
+              <circle class="score-ring-bg" cx="70" cy="70" r="58"/>
+              <circle class="score-ring-fg" id="results-score-arc" cx="70" cy="70" r="58"/>
+            </svg>
+            <div class="score-ring-center">
+              <span class="score-value" id="results-score-value">0</span>
+              <span class="score-max">/ 100</span>
+            </div>
+          </div>
+
+          <div class="results-summary">
+            <span class="eyebrow">Your Wellness Snapshot</span>
+            <h1 id="results-heading">Great foundation to grow on!</h1>
+            <p id="results-summary-copy">Here is how your four daily pillars balance out right now.</p>
+          </div>
+        </div>
+
+        <div class="pillars-breakdown" id="results-pillars-breakdown"></div>
+
+        <div class="tips-box">
+          <h2>Personalized Priority Tips</h2>
+          <ul class="tips-list" id="results-tips-list"></ul>
+        </div>
+
+        <div class="results-actions">
+          <button type="button" class="btn btn-primary btn-lg" id="plant-seed-btn">Plant Your Starter Seed (+20 pts)</button>
+          <button type="button" class="btn btn-outline" id="retake-quiz-btn">Retake Quiz</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 4: VIRTUAL GARDEN & MICRO-ACTIVITIES -->
+    <section id="view-garden" class="view" aria-labelledby="garden-heading" hidden>
+      <div class="garden-layout">
+        <!-- LEFT PANEL: VIRTUAL GARDEN -->
+        <div class="card garden-panel">
+          <div class="garden-header">
+            <div>
+              <span class="badge badge-sage" id="garden-stage-badge">Stage 1 of 5</span>
+              <h1 id="garden-heading" class="garden-title">Dormant Seed</h1>
+            </div>
+            <div class="points-box">
+              <span class="points-big" id="garden-points-total">0</span>
+              <span class="points-label">Garden Pts</span>
+            </div>
+          </div>
+
+          <div class="growth-bar-wrap">
+            <div class="growth-bar-labels">
+              <span id="garden-next-label">Next: Green Sprout at 20 pts</span>
+              <span id="garden-progress-pct">0%</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill progress-sage" id="garden-progress-fill" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <div class="plant-stage-frame" id="plant-stage-frame">
+            <div class="sparkle-layer" id="sparkle-layer" aria-hidden="true"></div>
+            <div id="plant-stage-canvas" class="plant-stage-canvas" role="img" aria-label="Virtual plant illustration"></div>
+            <p class="plant-status-caption" id="plant-status-caption">Complete a wellness check or activity to help your plant flourish.</p>
+          </div>
+
+          <div class="resource-meters">
+            <div class="meter-card meter-sun">
+              <div class="meter-head">
+                <span>Sunlight</span>
+                <strong id="meter-sun-val">0 pts</strong>
+              </div>
+              <div class="meter-track"><div class="meter-fill" id="meter-sun-bar" style="width: 0%"></div></div>
+              <small>Breathing Pacer</small>
+            </div>
+            <div class="meter-card meter-water">
+              <div class="meter-head">
+                <span>Water</span>
+                <strong id="meter-water-val">0 pts</strong>
+              </div>
+              <div class="meter-track"><div class="meter-fill" id="meter-water-bar" style="width: 0%"></div></div>
+              <small>Hydration Log</small>
+            </div>
+            <div class="meter-card meter-vitality">
+              <div class="meter-head">
+                <span>Vitality</span>
+                <strong id="meter-vitality-val">0 pts</strong>
+              </div>
+              <div class="meter-track"><div class="meter-fill" id="meter-vitality-bar" style="width: 0%"></div></div>
+              <small>Desk Stretches</small>
+            </div>
+          </div>
+
+          <div class="garden-footer-actions">
+            <button type="button" class="btn btn-primary" id="garden-save-score-btn">Save Score to Leaderboard</button>
+            <button type="button" class="btn btn-outline btn-sm" id="garden-quiz-btn">Wellness Check</button>
+          </div>
+        </div>
+
+        <!-- RIGHT PANEL: 3 MICRO-ACTIVITIES -->
+        <div class="card activities-panel">
+          <div class="activities-header">
+            <h2>Daily Micro-Activities</h2>
+            <p>Each quick session awards points and grows your plant in real time.</p>
+          </div>
+
+          <div class="activity-tabs" role="tablist" aria-label="Wellness activities">
+            <button type="button" class="activity-tab active" role="tab" aria-selected="true" data-activity="breathing">
+              Breathing <span class="tab-pts">+15</span>
+            </button>
+            <button type="button" class="activity-tab" role="tab" aria-selected="false" data-activity="hydration">
+              Hydration <span class="tab-pts">+10</span>
+            </button>
+            <button type="button" class="activity-tab" role="tab" aria-selected="false" data-activity="stretches">
+              Stretches <span class="tab-pts">+15</span>
+            </button>
+          </div>
+
+          <!-- ACTIVITY 1: GUIDED BREATHING CIRCLE -->
+          <div class="activity-pane active" id="activity-breathing" role="tabpanel">
+            <div class="activity-top-row">
+              <div>
+                <h3>Guided Breathing Pacer</h3>
+                <p class="muted-text">Follow the rhythm: 4s Inhale &bull; 4s Hold &bull; 4s Exhale.</p>
+              </div>
+              <div class="duration-toggle" role="group" aria-label="Breathing duration">
+                <button type="button" class="chip-btn active" data-duration="30">30s Quick</button>
+                <button type="button" class="chip-btn" data-duration="60">60s Calm</button>
+              </div>
+            </div>
+
+            <div class="breathing-stage">
+              <div class="breathing-halo">
+                <div class="breathing-circle" id="breathing-circle">
+                  <span class="breathing-phase" id="breathing-phase">Ready</span>
+                  <span class="breathing-timer" id="breathing-timer">30s</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="activity-controls">
+              <button type="button" class="btn btn-sun" id="breathing-start-btn">Start Breathing (+15 Sun)</button>
+              <button type="button" class="btn btn-outline" id="breathing-reset-btn">Reset</button>
+            </div>
+          </div>
+
+          <!-- ACTIVITY 2: HYDRATION QUICK-LOG -->
+          <div class="activity-pane" id="activity-hydration" role="tabpanel" hidden>
+            <div class="activity-top-row">
+              <div>
+                <h3>Hydration Quick-Log</h3>
+                <p class="muted-text">Every glass refreshes your body and waters your virtual plant.</p>
+              </div>
+              <span class="pill pill-water" id="hydration-count-pill">0 / 8 glasses</span>
+            </div>
+
+            <div class="hydration-stage">
+              <div class="water-glass-wrap" aria-hidden="true">
+                <svg class="water-glass-svg" viewBox="0 0 140 170" width="140" height="170">
+                  <defs>
+                    <clipPath id="glass-clip">
+                      <path d="M26 22 L114 22 L102 148 Q101 154 95 154 L45 154 Q39 154 38 148 Z"/>
+                    </clipPath>
+                  </defs>
+                  <g clip-path="url(#glass-clip)">
+                    <rect x="20" y="20" width="100" height="140" fill="#EDF5F9"/>
+                    <rect id="water-level-rect" x="20" y="156" width="100" height="140" fill="#6EA8C7" class="water-level-rect"/>
+                  </g>
+                  <path d="M26 22 L114 22 L102 148 Q101 154 95 154 L45 154 Q39 154 38 148 Z" fill="none" stroke="#6EA8C7" stroke-width="4" stroke-linejoin="round"/>
+                  <ellipse cx="70" cy="22" rx="44" ry="6" fill="none" stroke="#6EA8C7" stroke-width="3"/>
+                </svg>
+              </div>
+              <p class="hydration-tip" id="hydration-tip-text">Tip: Keep a reusable bottle within arm’s reach while working or studying.</p>
+            </div>
+
+            <div class="activity-controls">
+              <button type="button" class="btn btn-water" id="hydration-drink-btn">Drink a Glass (+10 Water)</button>
+            </div>
+          </div>
+
+          <!-- ACTIVITY 3: 1-MINUTE DESK STRETCHES -->
+          <div class="activity-pane" id="activity-stretches" role="tabpanel" hidden>
+            <div class="activity-top-row">
+              <div>
+                <h3>1-Minute Desk Stretches</h3>
+                <p class="muted-text">3 gentle 20-second posture resets (+5 Vitality pts each).</p>
+              </div>
+              <span class="pill pill-sage" id="stretch-progress-pill">0 / 3 done</span>
+            </div>
+
+            <div class="stretch-selector" id="stretch-selector">
+              <button type="button" class="stretch-step-btn active" data-stretch="0">1. Neck Tilt</button>
+              <button type="button" class="stretch-step-btn" data-stretch="1">2. Shoulder Roll</button>
+              <button type="button" class="stretch-step-btn" data-stretch="2">3. Wrist Relief</button>
+            </div>
+
+            <div class="stretch-card">
+              <div class="stretch-visual" id="stretch-visual" aria-hidden="true"></div>
+              <div class="stretch-info">
+                <div class="stretch-title-row">
+                  <h4 id="stretch-title">Neck Tilt Release</h4>
+                  <span class="stretch-timer-badge" id="stretch-timer">20s</span>
+                </div>
+                <p id="stretch-desc">Sit tall, relax your shoulders, and gently tilt your right ear toward your right shoulder for 10s, then switch sides.</p>
+              </div>
+            </div>
+
+            <div class="activity-controls">
+              <button type="button" class="btn btn-primary" id="stretch-start-btn">Start 20s Stretch</button>
+              <button type="button" class="btn btn-outline" id="stretch-next-btn">Next Stretch</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 5: LEADERBOARD -->
+    <section id="view-leaderboard" class="view" aria-labelledby="leaderboard-heading" hidden>
+      <div class="leaderboard-layout">
+        <div class="card submit-score-card">
+          <span class="eyebrow">Share Your Bloom</span>
+          <h1 id="leaderboard-heading">Wellness Leaderboards</h1>
+          <p class="muted-text">Enter a quick nickname to post your score to both the Local Booth Board and the Global Top-10.</p>
+
+          <div class="current-score-summary">
+            <div>
+              <small>Your Current Score</small>
+              <strong id="lb-your-points">0 pts</strong>
+            </div>
+            <div>
+              <small>Plant Stage</small>
+              <strong id="lb-your-stage">Dormant Seed</strong>
+            </div>
+          </div>
+
+          <form id="leaderboard-form" class="nickname-form" novalidate>
+            <label for="nickname-input">Display Nickname (2–16 characters)</label>
+            <div class="input-row">
+              <input type="text" id="nickname-input" maxlength="16" placeholder="e.g., ZenCat" autocomplete="off" required>
+              <button type="submit" class="btn btn-primary" id="submit-score-btn">Post Score</button>
+            </div>
+            <p class="form-hint" id="nickname-feedback" role="status" aria-live="polite"></p>
+          </form>
+        </div>
+
+        <div class="card board-card">
+          <div class="board-header">
+            <div class="board-tabs" role="tablist" aria-label="Leaderboard scopes">
+              <button type="button" class="board-tab active" role="tab" aria-selected="true" data-scope="global">Global Top 10</button>
+              <button type="button" class="board-tab" role="tab" aria-selected="false" data-scope="local">Local Booth Board</button>
+            </div>
+            <div class="board-status-group">
+              <span class="status-pill" id="firebase-status-pill">Demo / Offline Mode</span>
+              <button type="button" class="btn btn-outline btn-sm" id="refresh-board-btn">Refresh</button>
+            </div>
+          </div>
+
+          <ol class="leaderboard-list" id="leaderboard-list"></ol>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- VIEW 6: BOOTH / KIOSK MODE OVERLAY -->
+  <section id="view-booth" class="booth-overlay" aria-labelledby="booth-heading" hidden>
+    <div class="container booth-shell">
+      <header class="booth-topbar">
+        <div class="booth-brand">
+          <span class="brand-text">WellScape</span>
+          <span class="badge badge-sage">Live Booth Showcase</span>
+        </div>
+        <div class="booth-actions">
+          <button type="button" class="btn btn-sun" id="booth-new-visitor-btn">New Visitor Reset</button>
+          <button type="button" class="btn btn-outline" id="exit-booth-btn">Exit Booth Mode</button>
+        </div>
+      </header>
+
+      <div class="booth-grid">
+        <div class="card booth-qr-card">
+          <span class="eyebrow">Try On Your Phone</span>
+          <h1 id="booth-heading">Scan to Grow Your Own Wellness Plant</h1>
+          <p class="muted-text">Takes less than 2 minutes. No download or sign-up required.</p>
+
+          <div class="qr-box" id="booth-qr-box">
+            <img id="booth-qr-img" alt="QR Code to open WellScape on mobile" width="220" height="220">
+            <div id="booth-qr-fallback" class="qr-fallback" hidden>
+              <svg viewBox="0 0 100 100" width="90" height="90" aria-hidden="true">
+                <rect x="8" y="8" width="28" height="28" fill="none" stroke="#446B51" stroke-width="6"/>
+                <rect x="17" y="17" width="10" height="10" fill="#446B51"/>
+                <rect x="64" y="8" width="28" height="28" fill="none" stroke="#446B51" stroke-width="6"/>
+                <rect x="73" y="17" width="10" height="10" fill="#446B51"/>
+                <rect x="8" y="64" width="28" height="28" fill="none" stroke="#446B51" stroke-width="6"/>
+                <rect x="17" y="73" width="10" height="10" fill="#446B51"/>
+                <rect x="46" y="46" width="14" height="14" fill="#608C6E"/>
+                <rect x="66" y="64" width="24" height="10" fill="#608C6E"/>
+                <rect x="66" y="80" width="10" height="12" fill="#608C6E"/>
+              </svg>
+              <span>Offline QR Preview</span>
+              <small>Connect internet or share the URL below</small>
+            </div>
+          </div>
+
+          <div class="booth-url-editor">
+            <label for="booth-url-input">Shareable Booth URL (for QR)</label>
+            <div class="input-row">
+              <input type="url" id="booth-url-input" placeholder="https://your-site.vercel.app">
+              <button type="button" class="btn btn-outline btn-sm" id="booth-url-save-btn">Update QR</button>
+            </div>
+          </div>
+
+          <button type="button" class="btn btn-primary btn-lg booth-try-btn" id="booth-try-here-btn">Try It Here (New Visitor)</button>
+        </div>
+
+        <div class="card booth-board-card">
+          <div class="board-header">
+            <div>
+              <span class="eyebrow">Live Standings</span>
+              <h2>Global Top-10 Gardeners</h2>
+            </div>
+            <div class="board-status-group">
+              <span class="status-pill" id="booth-status-pill">Demo / Offline Mode</span>
+              <button type="button" class="btn btn-outline btn-sm" id="booth-refresh-btn">Refresh</button>
+            </div>
+          </div>
+          <ol class="leaderboard-list" id="booth-leaderboard-list"></ol>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TOAST NOTIFICATION CONTAINER -->
+  <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+</body>
+</html>
