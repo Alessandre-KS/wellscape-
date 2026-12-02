@@ -136,14 +136,7 @@
     "Cool or room-temperature water helps refresh focus between tasks."
   ];
 
-  var SEED_MOCK_GLOBAL = [
-    { id: "seed-1", nickname: "SageBloom", points: 420, stage: 5, stageName: "Radiant Tree", createdAt: 1700000001000 },
-    { id: "seed-2", nickname: "MorningDew", points: 325, stage: 4, stageName: "Flowering Bud", createdAt: 1700000002000 },
-    { id: "seed-3", nickname: "ZenCat", points: 265, stage: 4, stageName: "Flowering Bud", createdAt: 1700000003000 },
-    { id: "seed-4", nickname: "CalmCloud", points: 180, stage: 3, stageName: "Thriving Sapling", createdAt: 1700000004000 },
-    { id: "seed-5", nickname: "SunnySprout", points: 125, stage: 3, stageName: "Thriving Sapling", createdAt: 1700000005000 },
-    { id: "seed-6", nickname: "BreatheEasy", points: 50, stage: 2, stageName: "Green Sprout", createdAt: 1700000006000 }
-  ];
+  var SEED_MOCK_GLOBAL = [];
 
   function evaluateQuiz(answers) {
     var total = 0;
@@ -949,12 +942,15 @@
   }
 
   function getMockGlobalEntries() {
-    var stored = safeReadJSON(STORAGE_KEYS.MOCK_GLOBAL, null);
-    if (!Array.isArray(stored) || stored.length === 0) {
-      safeWriteJSON(STORAGE_KEYS.MOCK_GLOBAL, SEED_MOCK_GLOBAL);
-      return SEED_MOCK_GLOBAL.slice();
+    var stored = safeReadJSON(STORAGE_KEYS.MOCK_GLOBAL, []);
+    if (!Array.isArray(stored)) return [];
+    var realOnly = stored.filter(function (item) {
+      return item && !(typeof item.id === "string" && item.id.indexOf("seed-") === 0);
+    });
+    if (realOnly.length !== stored.length) {
+      safeWriteJSON(STORAGE_KEYS.MOCK_GLOBAL, realOnly);
     }
-    return stored;
+    return realOnly;
   }
 
   function getLocalEntries() {
@@ -1042,18 +1038,18 @@
         })
         .catch(function () {
           setStatusPills(false);
-          var fallback = getMockGlobalEntries();
+          var fallback = getLocalEntries();
           state.globalEntries = fallback;
           renderLeaderboardList(boothList, fallback);
           if (state.boardScope === "global") renderLeaderboardList(mainList, fallback);
         });
     } else {
       setStatusPills(false);
-      var mockEntries = getMockGlobalEntries();
-      state.globalEntries = mockEntries;
-      renderLeaderboardList(boothList, mockEntries);
+      var localFallback = getLocalEntries();
+      state.globalEntries = localFallback;
+      renderLeaderboardList(boothList, localFallback);
       if (state.boardScope === "global") {
-        renderLeaderboardList(mainList, mockEntries);
+        renderLeaderboardList(mainList, localFallback);
       }
     }
 
@@ -1090,7 +1086,7 @@
           },
           function () {
             setStatusPills(false);
-            var fallback = getMockGlobalEntries();
+            var fallback = getLocalEntries();
             state.globalEntries = fallback;
             renderLeaderboardList(boothList, fallback);
           }
