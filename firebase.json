@@ -1,4 +1,7 @@
 {
+  "firestore": {
+    "rules": "firestore.rules"
+  },
   "hosting": {
     "public": ".",
     "ignore": [
@@ -10,7 +13,8 @@
       "**/.*",
       "**/node_modules/**",
       "README.md",
-      "check.js"
+      "check.js",
+      "firestore.rules"
     ],
     "cleanUrls": true,
     "headers": [

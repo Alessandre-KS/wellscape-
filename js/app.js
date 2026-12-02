@@ -235,6 +235,42 @@
     return clean.replace(/\/booth(?:\.html)?\/?$/i, "/");
   }
 
+  function upsertLeaderboardEntry(entries, entry, limit) {
+    var list = Array.isArray(entries) ? entries.slice() : [];
+    var idx = -1;
+    if (entry && entry.id) {
+      for (var i = 0; i < list.length; i++) {
+        if (list[i] && list[i].id === entry.id) {
+          idx = i;
+          break;
+        }
+      }
+    }
+    if (idx !== -1) {
+      list[idx] = entry;
+    } else if (entry) {
+      list.push(entry);
+    }
+    return sortLeaderboard(list, limit);
+  }
+
+  function getSubmitButtonState(session, rawNickname) {
+    var pts = Number(session && session.points) || 0;
+    if (pts <= 0) {
+      return { disabled: true, label: "Earn Points First" };
+    }
+    var hasSubmitted = session && session.lastSubmittedPoints !== null && session.lastSubmittedPoints !== undefined;
+    if (!hasSubmitted) {
+      return { disabled: false, label: "Post Score" };
+    }
+    var lastPts = Number(session.lastSubmittedPoints) || 0;
+    var nickClean = sanitizeNickname(rawNickname).value;
+    if (pts <= lastPts && nickClean === (session.lastSubmittedNickname || "")) {
+      return { disabled: true, label: "Score Posted \u2713" };
+    }
+    return { disabled: false, label: "Update Score" };
+  }
+
   var exported = {
     QUIZ_QUESTIONS: QUIZ_QUESTIONS,
     PLANT_STAGES: PLANT_STAGES,
@@ -242,7 +278,9 @@
     getPlantStage: getPlantStage,
     sanitizeNickname: sanitizeNickname,
     sortLeaderboard: sortLeaderboard,
-    deriveVisitorUrl: deriveVisitorUrl
+    deriveVisitorUrl: deriveVisitorUrl,
+    upsertLeaderboardEntry: upsertLeaderboardEntry,
+    getSubmitButtonState: getSubmitButtonState
   };
 
   if (typeof module !== "undefined" && module.exports) {
@@ -255,8 +293,13 @@
 
   // --- Browser Runtime Below ---
 
+  function generateVisitorId() {
+    return "v_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 10);
+  }
+
   function defaultSession() {
     return {
+      visitorId: generateVisitorId(),
       quizCompleted: false,
       seedPlanted: false,
       quizAnswers: {},
@@ -267,7 +310,9 @@
       vitalityPoints: 0,
       hydrationGlasses: 0,
       completedStretches: [],
-      lastSubmittedNickname: ""
+      lastSubmittedNickname: "",
+      lastSubmittedPoints: null,
+      submittedCreatedAt: null
     };
   }
 
@@ -315,6 +360,9 @@
       if (Object.prototype.hasOwnProperty.call(saved, k)) {
         base[k] = saved[k];
       }
+    }
+    if (typeof base.visitorId !== "string" || !base.visitorId) {
+      base.visitorId = generateVisitorId();
     }
     return base;
   }
@@ -639,6 +687,7 @@
 
     if (state.currentView === "garden") renderGarden();
     if (state.currentView === "leaderboard") renderLeaderboardSummary();
+    updateSubmitButtonUI();
   }
 
   // --- Activities: Breathing ---
@@ -957,6 +1006,15 @@
     }
   }
 
+  function updateSubmitButtonUI() {
+    var submitBtn = document.getElementById("submit-score-btn");
+    var input = document.getElementById("nickname-input");
+    if (!submitBtn) return;
+    var btnState = getSubmitButtonState(state.session, input ? input.value : "");
+    submitBtn.disabled = btnState.disabled;
+    submitBtn.textContent = btnState.label;
+  }
+
   function renderLeaderboardSummary() {
     var stageInfo = getPlantStage(state.session.points);
     document.getElementById("lb-your-points").textContent = state.session.points + " pts";
@@ -965,63 +1023,95 @@
     if (input && !input.value && state.session.lastSubmittedNickname) {
       input.value = state.session.lastSubmittedNickname;
     }
+    updateSubmitButtonUI();
   }
 
   function handleLeaderboardSubmit(evt) {
     evt.preventDefault();
     var input = document.getElementById("nickname-input");
     var feedback = document.getElementById("nickname-feedback");
-    var check = sanitizeNickname(input.value);
+    var btnState = getSubmitButtonState(state.session, input ? input.value : "");
 
+    if (state.session.points <= 0) {
+      feedback.className = "form-hint error";
+      feedback.textContent = "Complete the wellness check or an activity before posting.";
+      updateSubmitButtonUI();
+      return;
+    }
+
+    if (btnState.disabled) {
+      updateSubmitButtonUI();
+      return;
+    }
+
+    var check = sanitizeNickname(input.value);
     if (!check.valid) {
       feedback.className = "form-hint error";
       feedback.textContent = check.error;
       return;
     }
 
+    var isUpdate = state.session.lastSubmittedPoints !== null && state.session.lastSubmittedPoints !== undefined;
+    var createdAt = state.session.submittedCreatedAt || Date.now();
     var stageInfo = getPlantStage(state.session.points);
-    var entry = {
+
+    var cloudEntry = {
       nickname: check.value,
       points: state.session.points,
       stage: stageInfo.stage,
       stageName: stageInfo.name,
-      createdAt: Date.now()
+      createdAt: createdAt
+    };
+
+    var localEntry = {
+      id: state.session.visitorId,
+      nickname: check.value,
+      points: state.session.points,
+      stage: stageInfo.stage,
+      stageName: stageInfo.name,
+      createdAt: createdAt
     };
 
     state.session.lastSubmittedNickname = check.value;
+    state.session.lastSubmittedPoints = state.session.points;
+    state.session.submittedCreatedAt = createdAt;
     saveSession();
+    updateSubmitButtonUI();
 
-    // Always store in Local Booth Leaderboard
-    var localList = getLocalEntries();
-    localList.push(entry);
-    safeWriteJSON(STORAGE_KEYS.LOCAL_BOARD, sortLeaderboard(localList, 50));
+    // Upsert in Local Booth Leaderboard
+    var localList = upsertLeaderboardEntry(getLocalEntries(), localEntry, 50);
+    safeWriteJSON(STORAGE_KEYS.LOCAL_BOARD, localList);
 
-    // Also store in Mock Global cache so offline demos reflect the new entry immediately
-    var mockList = getMockGlobalEntries();
-    mockList.push(entry);
-    safeWriteJSON(STORAGE_KEYS.MOCK_GLOBAL, sortLeaderboard(mockList, 25));
+    // Upsert in Mock Global cache so offline demos reflect updates without duplicates
+    var mockList = upsertLeaderboardEntry(getMockGlobalEntries(), localEntry, 25);
+    safeWriteJSON(STORAGE_KEYS.MOCK_GLOBAL, mockList);
 
     if (state.firebaseDb && state.firebaseMode === "live") {
       var submitBtn = document.getElementById("submit-score-btn");
       submitBtn.disabled = true;
       state.firebaseDb
         .collection("leaderboard")
-        .add(entry)
+        .doc(state.session.visitorId)
+        .set(cloudEntry)
         .then(function () {
           feedback.className = "form-hint";
-          feedback.textContent = "Score posted to Local Booth & Global Cloud!";
-          submitBtn.disabled = false;
+          feedback.textContent = isUpdate
+            ? "Score updated on Local Booth & Global Cloud!"
+            : "Score posted to Local Booth & Global Cloud!";
+          updateSubmitButtonUI();
           refreshLeaderboards();
         })
         .catch(function () {
           feedback.className = "form-hint";
           feedback.textContent = "Saved locally! (Cloud unreachable, cached for demo.)";
-          submitBtn.disabled = false;
+          updateSubmitButtonUI();
           refreshLeaderboards();
         });
     } else {
       feedback.className = "form-hint";
-      feedback.textContent = "Posted to Local Booth & Demo Global Leaderboard!";
+      feedback.textContent = isUpdate
+        ? "Updated on Local Booth & Demo Global Leaderboard!"
+        : "Posted to Local Booth & Demo Global Leaderboard!";
       refreshLeaderboards();
     }
   }
@@ -1203,6 +1293,7 @@
     });
 
     document.getElementById("leaderboard-form").addEventListener("submit", handleLeaderboardSubmit);
+    document.getElementById("nickname-input").addEventListener("input", updateSubmitButtonUI);
 
     document.querySelectorAll(".board-tab").forEach(function (tab) {
       tab.addEventListener("click", function () {

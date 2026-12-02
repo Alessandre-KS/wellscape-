@@ -97,3 +97,33 @@ assert.strictEqual(
 );
 
 console.log("All Booth URL checks passed!");
+
+// 6. Upsert & anti-spam button state checks
+const upserted = app.upsertLeaderboardEntry(
+  [
+    { id: "v_1", nickname: "ZenCat", points: 40, createdAt: 100 },
+    { id: "v_2", nickname: "Sage", points: 60, createdAt: 200 }
+  ],
+  { id: "v_1", nickname: "ZenCat", points: 90, createdAt: 100 },
+  10
+);
+assert.strictEqual(upserted.length, 2, "Upsert should replace existing id instead of duplicating");
+assert.strictEqual(upserted[0].id, "v_1", "Updated higher score should re-sort to #1");
+assert.strictEqual(upserted[0].points, 90);
+
+const s0 = app.getSubmitButtonState({ points: 0, lastSubmittedPoints: null, lastSubmittedNickname: "" }, "ZenCat");
+assert.deepStrictEqual(s0, { disabled: true, label: "Earn Points First" });
+
+const s1 = app.getSubmitButtonState({ points: 20, lastSubmittedPoints: null, lastSubmittedNickname: "" }, "ZenCat");
+assert.deepStrictEqual(s1, { disabled: false, label: "Post Score" });
+
+const s2 = app.getSubmitButtonState({ points: 20, lastSubmittedPoints: 20, lastSubmittedNickname: "ZenCat" }, "ZenCat");
+assert.deepStrictEqual(s2, { disabled: true, label: "Score Posted \u2713" });
+
+const s3a = app.getSubmitButtonState({ points: 35, lastSubmittedPoints: 20, lastSubmittedNickname: "ZenCat" }, "ZenCat");
+assert.deepStrictEqual(s3a, { disabled: false, label: "Update Score" });
+
+const s3b = app.getSubmitButtonState({ points: 20, lastSubmittedPoints: 20, lastSubmittedNickname: "ZenCat" }, "ZenFox");
+assert.deepStrictEqual(s3b, { disabled: false, label: "Update Score" });
+
+console.log("All anti-spam upsert checks passed!");
