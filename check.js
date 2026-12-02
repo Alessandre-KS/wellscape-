@@ -23,18 +23,18 @@ const lowResult = app.evaluateQuiz({
 assert.strictEqual(lowResult.score, 20, "All lowest answers should score 20");
 assert.strictEqual(lowResult.tips.length, 3, "Should prioritize top 3 tips");
 
-// 2. Plant stage boundary checks
+// 2. Plant stage boundary checks (multi-day progression)
 const boundaries = [
   [0, 1, "Dormant Seed", 0],
   [19, 1, "Dormant Seed", 95],
   [20, 2, "Green Sprout", 0],
-  [39, 2, "Green Sprout", 95],
-  [40, 3, "Thriving Sapling", 0],
-  [59, 3, "Thriving Sapling", 95],
-  [60, 4, "Flowering Bud", 0],
-  [79, 4, "Flowering Bud", 95],
-  [80, 5, "Radiant Tree", 100],
-  [120, 5, "Radiant Tree", 100]
+  [119, 2, "Green Sprout", 99],
+  [120, 3, "Thriving Sapling", 0],
+  [249, 3, "Thriving Sapling", 99],
+  [250, 4, "Flowering Bud", 0],
+  [399, 4, "Flowering Bud", 99],
+  [400, 5, "Radiant Tree", 100],
+  [520, 5, "Radiant Tree", 100]
 ];
 
 for (const [pts, expectedStage, expectedName, expectedPct] of boundaries) {
@@ -127,3 +127,50 @@ const s3b = app.getSubmitButtonState({ points: 20, lastSubmittedPoints: 20, last
 assert.deepStrictEqual(s3b, { disabled: false, label: "Update Score" });
 
 console.log("All anti-spam upsert checks passed!");
+
+// 7. Daily micro-activity reset checks
+const dateKey = app.getLocalDateKey(new Date(2026, 11, 2, 19, 0, 0));
+assert.strictEqual(dateKey, "2026-12-02", "Should format YYYY-MM-DD in local time");
+
+const activeDaySession = {
+  visitorId: "v_test_1",
+  activityDate: "2026-12-02",
+  points: 145,
+  sunPoints: 30,
+  waterPoints: 80,
+  vitalityPoints: 35,
+  breathingSessionsToday: 2,
+  hydrationGlasses: 8,
+  completedStretches: ["neck", "shoulder", "wrist"]
+};
+
+const sameDay = app.applyDailyReset(activeDaySession, "2026-12-02");
+assert.strictEqual(sameDay.didReset, false, "Same day should not reset daily counters");
+assert.strictEqual(sameDay.session.breathingSessionsToday, 2);
+assert.strictEqual(sameDay.session.hydrationGlasses, 8);
+assert.strictEqual(sameDay.session.completedStretches.length, 3);
+
+const nextDay = app.applyDailyReset(activeDaySession, "2026-12-03");
+assert.strictEqual(nextDay.didReset, true, "New calendar day should reset daily counters");
+assert.strictEqual(nextDay.session.activityDate, "2026-12-03");
+assert.strictEqual(nextDay.session.breathingSessionsToday, 0);
+assert.strictEqual(nextDay.session.hydrationGlasses, 0);
+assert.deepStrictEqual(nextDay.session.completedStretches, []);
+assert.strictEqual(nextDay.session.points, 145, "Cumulative points must be preserved");
+assert.strictEqual(nextDay.session.sunPoints, 30, "Cumulative sunPoints must be preserved");
+assert.strictEqual(nextDay.session.waterPoints, 80, "Cumulative waterPoints must be preserved");
+assert.strictEqual(nextDay.session.vitalityPoints, 35, "Cumulative vitalityPoints must be preserved");
+assert.strictEqual(nextDay.session.visitorId, "v_test_1", "visitorId must be preserved");
+
+const legacySession = {
+  visitorId: "v_legacy",
+  points: 50,
+  hydrationGlasses: 3,
+  completedStretches: ["neck"]
+};
+const legacyRes = app.applyDailyReset(legacySession, "2026-12-02");
+assert.strictEqual(legacyRes.didReset, false, "Legacy session without activityDate should stamp today without wiping");
+assert.strictEqual(legacyRes.session.activityDate, "2026-12-02");
+assert.strictEqual(legacyRes.session.hydrationGlasses, 3);
+
+console.log("All daily reset checks passed!");

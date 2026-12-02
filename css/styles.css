@@ -210,6 +210,18 @@ input {
   color: var(--water-dark);
 }
 
+.pill-sun {
+  background: var(--sun-light);
+  color: var(--sun-dark);
+}
+
+.breathing-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
 .pill-muted {
   background: #F0F3EF;
   color: var(--muted);

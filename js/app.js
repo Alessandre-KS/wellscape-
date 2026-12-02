@@ -59,6 +59,12 @@
     }
   ];
 
+  var DAILY_LIMITS = {
+    breathing: 2,
+    hydration: 8,
+    stretches: 3
+  };
+
   var PLANT_STAGES = [
     {
       stage: 1,
@@ -72,30 +78,30 @@
       stage: 2,
       name: "Green Sprout",
       minPoints: 20,
-      nextThreshold: 40,
+      nextThreshold: 120,
       nextName: "Thriving Sapling",
-      caption: "First fresh leaves! Keep nurturing with breathwork, water, or stretches."
+      caption: "First fresh leaves! Keep nurturing daily with breathwork, water, and stretches."
     },
     {
       stage: 3,
       name: "Thriving Sapling",
-      minPoints: 40,
-      nextThreshold: 60,
+      minPoints: 120,
+      nextThreshold: 250,
       nextName: "Flowering Bud",
       caption: "Strong roots and steady stems—your daily habits are taking hold."
     },
     {
       stage: 4,
       name: "Flowering Bud",
-      minPoints: 60,
-      nextThreshold: 80,
+      minPoints: 250,
+      nextThreshold: 400,
       nextName: "Radiant Tree",
-      caption: "Vibrant petals are opening! One more activity brings full bloom."
+      caption: "Vibrant petals are opening! A little more daily care brings full bloom."
     },
     {
       stage: 5,
       name: "Radiant Tree",
-      minPoints: 80,
+      minPoints: 400,
       nextThreshold: null,
       nextName: null,
       caption: "Full sanctuary bloom! Your mind, body, and virtual garden are flourishing."
@@ -131,12 +137,12 @@
   ];
 
   var SEED_MOCK_GLOBAL = [
-    { id: "seed-1", nickname: "SageBloom", points: 95, stage: 5, stageName: "Radiant Tree", createdAt: 1700000001000 },
-    { id: "seed-2", nickname: "MorningDew", points: 85, stage: 5, stageName: "Radiant Tree", createdAt: 1700000002000 },
-    { id: "seed-3", nickname: "ZenCat", points: 75, stage: 4, stageName: "Flowering Bud", createdAt: 1700000003000 },
-    { id: "seed-4", nickname: "CalmCloud", points: 60, stage: 4, stageName: "Flowering Bud", createdAt: 1700000004000 },
-    { id: "seed-5", nickname: "SunnySprout", points: 45, stage: 3, stageName: "Thriving Sapling", createdAt: 1700000005000 },
-    { id: "seed-6", nickname: "BreatheEasy", points: 35, stage: 2, stageName: "Green Sprout", createdAt: 1700000006000 }
+    { id: "seed-1", nickname: "SageBloom", points: 420, stage: 5, stageName: "Radiant Tree", createdAt: 1700000001000 },
+    { id: "seed-2", nickname: "MorningDew", points: 325, stage: 4, stageName: "Flowering Bud", createdAt: 1700000002000 },
+    { id: "seed-3", nickname: "ZenCat", points: 265, stage: 4, stageName: "Flowering Bud", createdAt: 1700000003000 },
+    { id: "seed-4", nickname: "CalmCloud", points: 180, stage: 3, stageName: "Thriving Sapling", createdAt: 1700000004000 },
+    { id: "seed-5", nickname: "SunnySprout", points: 125, stage: 3, stageName: "Thriving Sapling", createdAt: 1700000005000 },
+    { id: "seed-6", nickname: "BreatheEasy", points: 50, stage: 2, stageName: "Green Sprout", createdAt: 1700000006000 }
   ];
 
   function evaluateQuiz(answers) {
@@ -271,16 +277,51 @@
     return { disabled: false, label: "Update Score" };
   }
 
+  function getLocalDateKey(dateObj) {
+    var d = dateObj instanceof Date ? dateObj : new Date();
+    var y = String(d.getFullYear());
+    var m = String(d.getMonth() + 1);
+    var day = String(d.getDate());
+    return y + "-" + (m.length < 2 ? "0" + m : m) + "-" + (day.length < 2 ? "0" + day : day);
+  }
+
+  function applyDailyReset(session, todayKey) {
+    var copy = {};
+    if (session && typeof session === "object") {
+      for (var k in session) {
+        if (Object.prototype.hasOwnProperty.call(session, k)) {
+          copy[k] = Array.isArray(session[k]) ? session[k].slice() : session[k];
+        }
+      }
+    }
+    var key = todayKey || getLocalDateKey();
+    if (!copy.activityDate) {
+      copy.activityDate = key;
+      return { session: copy, didReset: false };
+    }
+    if (copy.activityDate !== key) {
+      copy.activityDate = key;
+      copy.breathingSessionsToday = 0;
+      copy.hydrationGlasses = 0;
+      copy.completedStretches = [];
+      return { session: copy, didReset: true };
+    }
+    return { session: copy, didReset: false };
+  }
+
   var exported = {
     QUIZ_QUESTIONS: QUIZ_QUESTIONS,
     PLANT_STAGES: PLANT_STAGES,
+    DAILY_LIMITS: DAILY_LIMITS,
     evaluateQuiz: evaluateQuiz,
     getPlantStage: getPlantStage,
     sanitizeNickname: sanitizeNickname,
     sortLeaderboard: sortLeaderboard,
     deriveVisitorUrl: deriveVisitorUrl,
     upsertLeaderboardEntry: upsertLeaderboardEntry,
-    getSubmitButtonState: getSubmitButtonState
+    getSubmitButtonState: getSubmitButtonState,
+    getLocalDateKey: getLocalDateKey,
+    applyDailyReset: applyDailyReset
   };
 
   if (typeof module !== "undefined" && module.exports) {
@@ -300,6 +341,7 @@
   function defaultSession() {
     return {
       visitorId: generateVisitorId(),
+      activityDate: getLocalDateKey(),
       quizCompleted: false,
       seedPlanted: false,
       quizAnswers: {},
@@ -308,6 +350,7 @@
       sunPoints: 0,
       waterPoints: 0,
       vitalityPoints: 0,
+      breathingSessionsToday: 0,
       hydrationGlasses: 0,
       completedStretches: [],
       lastSubmittedNickname: "",
@@ -364,7 +407,26 @@
     if (typeof base.visitorId !== "string" || !base.visitorId) {
       base.visitorId = generateVisitorId();
     }
-    return base;
+    if (!saved.activityDate) {
+      base.activityDate = "";
+    }
+    var resetResult = applyDailyReset(base, getLocalDateKey());
+    if (resetResult.didReset) {
+      safeWriteJSON(STORAGE_KEYS.SESSION, resetResult.session);
+    }
+    return resetResult.session;
+  }
+
+  function ensureFreshDailyState(notify) {
+    var resetResult = applyDailyReset(state.session, getLocalDateKey());
+    if (resetResult.didReset) {
+      state.session = resetResult.session;
+      saveSession();
+      if (notify) {
+        showToast("New day! Your daily micro-activity bonuses have refreshed.", true);
+      }
+    }
+    return resetResult.didReset;
   }
 
   function saveSession() {
@@ -648,6 +710,7 @@
   }
 
   function renderGarden() {
+    ensureFreshDailyState(true);
     var stageInfo = getPlantStage(state.session.points);
     document.getElementById("garden-stage-badge").textContent = "Stage " + stageInfo.stage + " of 5";
     document.getElementById("garden-heading").textContent = stageInfo.name;
@@ -666,12 +729,13 @@
     document.getElementById("plant-status-caption").textContent = stageInfo.caption;
 
     document.getElementById("meter-sun-val").textContent = state.session.sunPoints + " pts";
-    document.getElementById("meter-sun-bar").style.width = Math.min(100, state.session.sunPoints * 2) + "%";
+    document.getElementById("meter-sun-bar").style.width = Math.min(100, Math.round((state.session.sunPoints / 120) * 100)) + "%";
     document.getElementById("meter-water-val").textContent = state.session.waterPoints + " pts";
-    document.getElementById("meter-water-bar").style.width = Math.min(100, Math.round((state.session.waterPoints / 80) * 100)) + "%";
+    document.getElementById("meter-water-bar").style.width = Math.min(100, Math.round((state.session.waterPoints / 200) * 100)) + "%";
     document.getElementById("meter-vitality-val").textContent = state.session.vitalityPoints + " pts";
-    document.getElementById("meter-vitality-bar").style.width = Math.min(100, Math.round((state.session.vitalityPoints / 15) * 100)) + "%";
+    document.getElementById("meter-vitality-bar").style.width = Math.min(100, Math.round((state.session.vitalityPoints / 60) * 100)) + "%";
 
+    renderBreathingUI();
     renderHydrationUI();
     renderStretchCard();
   }
@@ -691,22 +755,35 @@
   }
 
   // --- Activities: Breathing ---
+  function renderBreathingUI() {
+    var count = state.session.breathingSessionsToday || 0;
+    var pill = document.getElementById("breathing-count-pill");
+    var startBtn = document.getElementById("breathing-start-btn");
+    if (pill) pill.textContent = count + " / " + DAILY_LIMITS.breathing + " today";
+    if (startBtn && !state.breathingInterval) {
+      startBtn.disabled = false;
+      startBtn.textContent =
+        count < DAILY_LIMITS.breathing
+          ? "Start Breathing (+15 Sun)"
+          : "Practice Breathing (Daily bonus done)";
+    }
+  }
+
   function resetBreathingUI() {
     state.breathingRemaining = state.breathingDuration;
     var circle = document.getElementById("breathing-circle");
     var phaseEl = document.getElementById("breathing-phase");
     var timerEl = document.getElementById("breathing-timer");
-    var startBtn = document.getElementById("breathing-start-btn");
     if (!circle) return;
     circle.classList.remove("phase-inhale", "phase-hold", "phase-exhale");
     phaseEl.textContent = "Ready";
     timerEl.textContent = state.breathingRemaining + "s";
-    startBtn.disabled = false;
-    startBtn.textContent = "Start Breathing (+15 Sun)";
+    renderBreathingUI();
   }
 
   function startBreathing() {
     if (state.breathingInterval) return;
+    ensureFreshDailyState(true);
     var startBtn = document.getElementById("breathing-start-btn");
     var circle = document.getElementById("breathing-circle");
     var phaseEl = document.getElementById("breathing-phase");
@@ -739,8 +816,17 @@
       state.breathingRemaining -= 1;
       if (state.breathingRemaining <= 0) {
         clearActivityTimers();
+        ensureFreshDailyState(false);
+        var prevCount = state.session.breathingSessionsToday || 0;
+        state.session.breathingSessionsToday = prevCount + 1;
         resetBreathingUI();
-        addGardenPoints(15, "sun", "Breathing Session");
+        if (prevCount < DAILY_LIMITS.breathing) {
+          addGardenPoints(15, "sun", "Breathing Session");
+        } else {
+          saveSession();
+          renderBreathingUI();
+          showToast("Breathing complete! Daily sunlight bonus resets tomorrow.");
+        }
         return;
       }
       tickPhase();
@@ -753,9 +839,9 @@
     var pill = document.getElementById("hydration-count-pill");
     var waterRect = document.getElementById("water-level-rect");
     var tipEl = document.getElementById("hydration-tip-text");
-    if (pill) pill.textContent = count + " / 8 glasses";
+    if (pill) pill.textContent = count + " / " + DAILY_LIMITS.hydration + " today";
     if (waterRect) {
-      var ratio = Math.min(8, count) / 8;
+      var ratio = Math.min(DAILY_LIMITS.hydration, count) / DAILY_LIMITS.hydration;
       var yPos = 156 - Math.round(ratio * 124);
       waterRect.setAttribute("y", String(yPos));
     }
@@ -765,14 +851,15 @@
   }
 
   function logWaterGlass() {
+    ensureFreshDailyState(true);
     var glasses = state.session.hydrationGlasses || 0;
     state.session.hydrationGlasses = glasses + 1;
-    if (glasses < 8) {
+    if (glasses < DAILY_LIMITS.hydration) {
       addGardenPoints(10, "water", "Hydration Glass");
     } else {
       saveSession();
       renderHydrationUI();
-      showToast("Logged another glass! Daily water bonus already maxed.");
+      showToast("Logged another glass! Daily water bonus resets tomorrow.");
     }
   }
 
@@ -791,7 +878,7 @@
   function renderStretchCard() {
     var s = STRETCHES[state.stretchIndex];
     var doneList = state.session.completedStretches || [];
-    document.getElementById("stretch-progress-pill").textContent = doneList.length + " / 3 done";
+    document.getElementById("stretch-progress-pill").textContent = doneList.length + " / " + DAILY_LIMITS.stretches + " today";
     document.getElementById("stretch-title").textContent = s.title;
     document.getElementById("stretch-desc").textContent = s.desc;
     document.getElementById("stretch-visual").innerHTML = s.svg;
@@ -805,6 +892,7 @@
 
   function startStretch() {
     if (state.stretchInterval) return;
+    ensureFreshDailyState(true);
     var startBtn = document.getElementById("stretch-start-btn");
     var timerEl = document.getElementById("stretch-timer");
     var currentStretch = STRETCHES[state.stretchIndex];
@@ -820,13 +908,14 @@
       if (state.stretchRemaining <= 0) {
         clearActivityTimers();
         resetStretchUI();
+        ensureFreshDailyState(false);
         var doneList = state.session.completedStretches || [];
         if (doneList.indexOf(currentStretch.id) === -1) {
           doneList.push(currentStretch.id);
           state.session.completedStretches = doneList;
           addGardenPoints(5, "vitality", currentStretch.title);
         } else {
-          showToast(currentStretch.title + " completed again!");
+          showToast(currentStretch.title + " completed again! Daily stretch bonuses reset tomorrow.");
         }
         renderStretchCard();
       }

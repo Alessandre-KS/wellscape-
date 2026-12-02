@@ -8,11 +8,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=3">
+  <link rel="stylesheet" href="css/styles.css?v=4">
   <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-  <script defer src="js/firebase-config.js?v=3"></script>
-  <script defer src="js/app.js?v=3"></script>
+  <script defer src="js/firebase-config.js?v=4"></script>
+  <script defer src="js/app.js?v=4"></script>
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to main content</a>
@@ -261,7 +261,7 @@
         <div class="card activities-panel">
           <div class="activities-header">
             <h2>Daily Micro-Activities</h2>
-            <p>Each quick session awards points and grows your plant in real time.</p>
+            <p>Complete quick daily habits to grow your plant. Daily point bonuses refresh every day!</p>
           </div>
 
           <div class="activity-tabs" role="tablist" aria-label="Wellness activities">
@@ -283,9 +283,12 @@
                 <h3>Guided Breathing Pacer</h3>
                 <p class="muted-text">Follow the rhythm: 4s Inhale &bull; 4s Hold &bull; 4s Exhale.</p>
               </div>
-              <div class="duration-toggle" role="group" aria-label="Breathing duration">
-                <button type="button" class="chip-btn active" data-duration="30">30s Quick</button>
-                <button type="button" class="chip-btn" data-duration="60">60s Calm</button>
+              <div class="breathing-meta">
+                <span class="pill pill-sun" id="breathing-count-pill">0 / 2 today</span>
+                <div class="duration-toggle" role="group" aria-label="Breathing duration">
+                  <button type="button" class="chip-btn active" data-duration="30">30s Quick</button>
+                  <button type="button" class="chip-btn" data-duration="60">60s Calm</button>
+                </div>
               </div>
             </div>
 
@@ -311,7 +314,7 @@
                 <h3>Hydration Quick-Log</h3>
                 <p class="muted-text">Every glass refreshes your body and waters your virtual plant.</p>
               </div>
-              <span class="pill pill-water" id="hydration-count-pill">0 / 8 glasses</span>
+              <span class="pill pill-water" id="hydration-count-pill">0 / 8 today</span>
             </div>
 
             <div class="hydration-stage">
@@ -345,7 +348,7 @@
                 <h3>1-Minute Desk Stretches</h3>
                 <p class="muted-text">3 gentle 20-second posture resets (+5 Vitality pts each).</p>
               </div>
-              <span class="pill pill-sage" id="stretch-progress-pill">0 / 3 done</span>
+              <span class="pill pill-sage" id="stretch-progress-pill">0 / 3 today</span>
             </div>
 
             <div class="stretch-selector" id="stretch-selector">
