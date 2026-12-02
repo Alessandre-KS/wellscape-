@@ -1220,6 +1220,12 @@
   }
 
   function bindBoothEvents() {
+    var visitorTarget = window.location.protocol === "file:" ? "index.html" : "./";
+    var openVisitorLink = document.getElementById("booth-open-visitor-link");
+    if (openVisitorLink) {
+      openVisitorLink.setAttribute("href", visitorTarget);
+    }
+
     document.getElementById("booth-refresh-btn").addEventListener("click", refreshLeaderboards);
 
     document.getElementById("booth-new-visitor-btn").addEventListener("click", function () {
@@ -1228,7 +1234,7 @@
 
     document.getElementById("booth-try-here-btn").addEventListener("click", function () {
       resetVisitorSession();
-      window.location.href = "index.html?start=quiz";
+      window.location.href = visitorTarget + "?start=quiz";
     });
 
     document.getElementById("booth-url-save-btn").addEventListener("click", function () {
