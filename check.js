@@ -246,3 +246,33 @@ const higherLocal = app.applyCloudRestore(
 assert.strictEqual(higherLocal.points, 160, "Should never lower higher local points");
 
 console.log("All cloud resume checks passed!");
+
+// 11. Offline-to-online auto-sync checks
+assert.strictEqual(
+  app.shouldAutoSync({ points: 30, lastSubmittedNickname: "", lastSubmittedPoints: null, pendingCloudSync: false }),
+  false,
+  "Should NOT auto-sync when user has not entered a nickname"
+);
+assert.strictEqual(
+  app.shouldAutoSync({ points: 40, lastSubmittedNickname: "ZenCat", lastSubmittedPoints: 40, pendingCloudSync: false }),
+  false,
+  "Should NOT auto-sync when already up to date"
+);
+assert.strictEqual(
+  app.shouldAutoSync({ points: 55, lastSubmittedNickname: "ZenCat", lastSubmittedPoints: 40, pendingCloudSync: false }),
+  true,
+  "Should auto-sync when offline points exceed lastSubmittedPoints"
+);
+assert.strictEqual(
+  app.shouldAutoSync({ points: 30, lastSubmittedNickname: "ZenCat", lastSubmittedPoints: null, pendingCloudSync: true }),
+  true,
+  "Should auto-sync when offline submission is queued"
+);
+
+const syncBtnState = app.getSubmitButtonState(
+  { points: 30, lastSubmittedPoints: null, lastSubmittedNickname: "ZenCat", pendingCloudSync: true },
+  "ZenCat"
+);
+assert.deepStrictEqual(syncBtnState, { disabled: false, label: "Sync Score" });
+
+console.log("All offline auto-sync checks passed!");

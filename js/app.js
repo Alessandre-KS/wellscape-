@@ -332,6 +332,9 @@
     if (pts <= 0) {
       return { disabled: true, label: "Earn Points First" };
     }
+    if (session && session.pendingCloudSync) {
+      return { disabled: false, label: "Sync Score" };
+    }
     var hasSubmitted = session && session.lastSubmittedPoints !== null && session.lastSubmittedPoints !== undefined;
     if (!hasSubmitted) {
       return { disabled: false, label: "Post Score" };
@@ -342,6 +345,16 @@
       return { disabled: true, label: "Score Posted \u2713" };
     }
     return { disabled: false, label: "Update Score" };
+  }
+
+  function shouldAutoSync(session) {
+    if (!session || typeof session !== "object") return false;
+    var pts = Number(session.points) || 0;
+    if (pts <= 0) return false;
+    if (!sanitizeNickname(session.lastSubmittedNickname).valid) return false;
+    if (session.pendingCloudSync) return true;
+    if (session.lastSubmittedPoints === null || session.lastSubmittedPoints === undefined) return true;
+    return pts > Number(session.lastSubmittedPoints);
   }
 
   function getLocalDateKey(dateObj) {
@@ -405,6 +418,7 @@
       copy.lastSubmittedNickname = cloudDoc.nickname.trim();
     }
     copy.lastSubmittedPoints = cloudPts;
+    copy.pendingCloudSync = false;
     if (typeof cloudDoc.createdAt === "number") {
       copy.submittedCreatedAt = cloudDoc.createdAt;
     }
@@ -425,6 +439,7 @@
     deriveVisitorUrl: deriveVisitorUrl,
     upsertLeaderboardEntry: upsertLeaderboardEntry,
     getSubmitButtonState: getSubmitButtonState,
+    shouldAutoSync: shouldAutoSync,
     getLocalDateKey: getLocalDateKey,
     applyDailyReset: applyDailyReset,
     canAcceptNewGlobalEntry: canAcceptNewGlobalEntry,
@@ -463,7 +478,8 @@
       completedStretches: [],
       lastSubmittedNickname: "",
       lastSubmittedPoints: null,
-      submittedCreatedAt: null
+      submittedCreatedAt: null,
+      pendingCloudSync: false
     };
   }
 
@@ -480,6 +496,7 @@
     boardScope: "global",
     firebaseDb: null,
     firebaseMode: "offline",
+    syncInFlight: false,
     globalEntries: [],
     boothUnsubscribe: null,
     session: loadSession()
@@ -538,7 +555,8 @@
         completedStretches: Array.isArray(sessionObj.completedStretches) ? sessionObj.completedStretches : [],
         lastSubmittedNickname: sessionObj.lastSubmittedNickname || "",
         lastSubmittedPoints: sessionObj.lastSubmittedPoints !== undefined ? sessionObj.lastSubmittedPoints : null,
-        submittedCreatedAt: sessionObj.submittedCreatedAt || null
+        submittedCreatedAt: sessionObj.submittedCreatedAt || null,
+        pendingCloudSync: Boolean(sessionObj.pendingCloudSync)
       };
       var encoded = encodeURIComponent(JSON.stringify(compact));
       if (encoded.length <= 3800) {
@@ -734,6 +752,9 @@
     if (category === "sun") state.session.sunPoints += amount;
     if (category === "water") state.session.waterPoints += amount;
     if (category === "vitality") state.session.vitalityPoints += amount;
+    if (sanitizeNickname(state.session.lastSubmittedNickname).valid) {
+      state.session.pendingCloudSync = true;
+    }
     saveSession();
 
     var nextStage = getPlantStage(state.session.points);
@@ -745,6 +766,10 @@
       showToast("Plant evolved to " + nextStage.name + "!", true);
     } else {
       showToast("+" + amount + " pts (" + label + ")");
+    }
+
+    if (shouldAutoSync(state.session) && (typeof navigator === "undefined" || navigator.onLine !== false)) {
+      tryAutoSyncToCloud(false);
     }
   }
 
@@ -1308,6 +1333,167 @@
     updateSubmitButtonUI();
   }
 
+  function syncSessionToFirestore(entryNickname) {
+    if (!state.firebaseDb || state.firebaseMode !== "live") {
+      return Promise.reject({ code: "offline" });
+    }
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      return Promise.reject({ code: "offline" });
+    }
+
+    var createdAt = state.session.submittedCreatedAt || Date.now();
+    var stageInfo = getPlantStage(state.session.points);
+    var cloudEntry = {
+      nickname: entryNickname,
+      points: state.session.points,
+      stage: stageInfo.stage,
+      stageName: stageInfo.name,
+      createdAt: createdAt
+    };
+
+    var entryRef = state.firebaseDb.collection("leaderboard").doc(state.session.visitorId);
+    var metaRef = state.firebaseDb.collection("meta").doc("leaderboard");
+
+    return state.firebaseDb
+      .runTransaction(function (tx) {
+        return Promise.all([tx.get(entryRef), tx.get(metaRef)]).then(function (snaps) {
+          var entrySnap = snaps[0];
+          var metaSnap = snaps[1];
+          if (entrySnap.exists) {
+            var existing = entrySnap.data() || {};
+            cloudEntry.createdAt = existing.createdAt || createdAt;
+            cloudEntry.points = Math.max(cloudEntry.points, Number(existing.points) || 0);
+            tx.set(entryRef, cloudEntry);
+            return { mode: "updated", entry: cloudEntry };
+          }
+          var currentCount = metaSnap.exists && typeof metaSnap.data().count === "number" ? metaSnap.data().count : 0;
+          if (!canAcceptNewGlobalEntry(currentCount, false, MAX_GLOBAL_ENTRIES)) {
+            var fullErr = new Error("Global leaderboard limit reached.");
+            fullErr.code = "leaderboard-full";
+            throw fullErr;
+          }
+          tx.set(entryRef, cloudEntry);
+          tx.set(metaRef, { count: currentCount + 1, lastVisitorId: state.session.visitorId });
+          return { mode: "created", entry: cloudEntry };
+        });
+      })
+      .then(function (res) {
+        state.session.lastSubmittedNickname = entryNickname;
+        state.session.lastSubmittedPoints = cloudEntry.points;
+        state.session.submittedCreatedAt = cloudEntry.createdAt;
+        state.session.pendingCloudSync = false;
+        saveSession();
+
+        var localEntry = {
+          id: state.session.visitorId,
+          nickname: entryNickname,
+          points: cloudEntry.points,
+          stage: cloudEntry.stage,
+          stageName: cloudEntry.stageName,
+          createdAt: cloudEntry.createdAt
+        };
+        safeWriteJSON(STORAGE_KEYS.LOCAL_BOARD, upsertLeaderboardEntry(getLocalEntries(), localEntry, 50));
+        safeWriteJSON(STORAGE_KEYS.MOCK_GLOBAL, upsertLeaderboardEntry(getMockGlobalEntries(), localEntry, 25));
+
+        updateSubmitButtonUI();
+        refreshLeaderboards();
+        return res;
+      });
+  }
+
+  function loadScriptOnce(src) {
+    return new Promise(function (resolve, reject) {
+      var existing = document.querySelector('script[src="' + src + '"]');
+      if (existing) {
+        if (existing.dataset.loaded === "true") {
+          resolve();
+          return;
+        }
+        existing.addEventListener("load", function () {
+          resolve();
+        });
+        existing.addEventListener("error", function () {
+          reject(new Error("Failed to load " + src));
+        });
+        return;
+      }
+      var s = document.createElement("script");
+      s.src = src;
+      s.async = false;
+      s.onload = function () {
+        s.dataset.loaded = "true";
+        resolve();
+      };
+      s.onerror = function () {
+        reject(new Error("Failed to load " + src));
+      };
+      document.head.appendChild(s);
+    });
+  }
+
+  function ensureFirebaseLoaded() {
+    if (state.firebaseDb && state.firebaseMode === "live") {
+      return Promise.resolve(true);
+    }
+    initFirebase();
+    if (state.firebaseDb && state.firebaseMode === "live") {
+      return Promise.resolve(true);
+    }
+    if (window.location.protocol === "file:") {
+      return Promise.resolve(false);
+    }
+    if (typeof firebase !== "undefined" && firebase.apps && firebase.apps.length > 0) {
+      initFirebase();
+      return Promise.resolve(Boolean(state.firebaseDb));
+    }
+    return loadScriptOnce("https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js")
+      .then(function () {
+        return loadScriptOnce("https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js");
+      })
+      .then(function () {
+        return loadScriptOnce("/__/firebase/init.js");
+      })
+      .then(function () {
+        initFirebase();
+        return Boolean(state.firebaseDb && state.firebaseMode === "live");
+      })
+      .catch(function () {
+        return false;
+      });
+  }
+
+  function tryAutoSyncToCloud(showSyncToast) {
+    if (state.syncInFlight || !shouldAutoSync(state.session)) return;
+    if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+
+    state.syncInFlight = true;
+    ensureFirebaseLoaded()
+      .then(function (ready) {
+        if (!ready) return null;
+        return syncSessionToFirestore(state.session.lastSubmittedNickname).then(function (res) {
+          if (showSyncToast) {
+            showToast("Back online! Your garden progress synced to the Leaderboard.", true);
+          }
+          var feedback = document.getElementById("nickname-feedback");
+          if (feedback && feedback.textContent.indexOf("auto-sync") !== -1) {
+            feedback.className = "form-hint";
+            feedback.textContent = "Synced to the Leaderboard!";
+          }
+          return res;
+        });
+      })
+      .catch(function (err) {
+        if (err && err.code === "leaderboard-full") {
+          state.session.pendingCloudSync = false;
+          saveSession();
+          updateSubmitButtonUI();
+        }
+      })
+      .then(function () {
+        state.syncInFlight = false;
+      });
+  }
+
   function handleLeaderboardSubmit(evt) {
     evt.preventDefault();
     var input = document.getElementById("nickname-input");
@@ -1333,19 +1519,9 @@
       return;
     }
 
-    var isUpdate = state.session.lastSubmittedPoints !== null && state.session.lastSubmittedPoints !== undefined;
     var prevSubmittedPoints = state.session.lastSubmittedPoints;
-    var prevSubmittedNickname = state.session.lastSubmittedNickname || "";
     var createdAt = state.session.submittedCreatedAt || Date.now();
     var stageInfo = getPlantStage(state.session.points);
-
-    var cloudEntry = {
-      nickname: check.value,
-      points: state.session.points,
-      stage: stageInfo.stage,
-      stageName: stageInfo.name,
-      createdAt: createdAt
-    };
 
     var localEntry = {
       id: state.session.visitorId,
@@ -1357,79 +1533,49 @@
     };
 
     state.session.lastSubmittedNickname = check.value;
-    state.session.lastSubmittedPoints = state.session.points;
     state.session.submittedCreatedAt = createdAt;
+    state.session.pendingCloudSync = true;
     saveSession();
-    updateSubmitButtonUI();
 
-    // Upsert in Local Booth Leaderboard
-    var localList = upsertLeaderboardEntry(getLocalEntries(), localEntry, 50);
-    safeWriteJSON(STORAGE_KEYS.LOCAL_BOARD, localList);
+    // Upsert on this device right away so offline sessions still reflect their score
+    safeWriteJSON(STORAGE_KEYS.LOCAL_BOARD, upsertLeaderboardEntry(getLocalEntries(), localEntry, 50));
+    safeWriteJSON(STORAGE_KEYS.MOCK_GLOBAL, upsertLeaderboardEntry(getMockGlobalEntries(), localEntry, 25));
 
-    // Upsert in Mock Global cache so offline demos reflect updates without duplicates
-    var mockList = upsertLeaderboardEntry(getMockGlobalEntries(), localEntry, 25);
-    safeWriteJSON(STORAGE_KEYS.MOCK_GLOBAL, mockList);
+    var submitBtn = document.getElementById("submit-score-btn");
+    submitBtn.disabled = true;
 
-    if (state.firebaseDb && state.firebaseMode === "live") {
-      var submitBtn = document.getElementById("submit-score-btn");
-      submitBtn.disabled = true;
-      var entryRef = state.firebaseDb.collection("leaderboard").doc(state.session.visitorId);
-      var metaRef = state.firebaseDb.collection("meta").doc("leaderboard");
-
-      state.firebaseDb
-        .runTransaction(function (tx) {
-          return Promise.all([tx.get(entryRef), tx.get(metaRef)]).then(function (snaps) {
-            var entrySnap = snaps[0];
-            var metaSnap = snaps[1];
-            if (entrySnap.exists) {
-              var existing = entrySnap.data() || {};
-              cloudEntry.createdAt = existing.createdAt || createdAt;
-              cloudEntry.points = Math.max(cloudEntry.points, Number(existing.points) || 0);
-              tx.set(entryRef, cloudEntry);
-              return { mode: "updated" };
-            }
-            var currentCount = metaSnap.exists && typeof metaSnap.data().count === "number" ? metaSnap.data().count : 0;
-            if (!canAcceptNewGlobalEntry(currentCount, false, MAX_GLOBAL_ENTRIES)) {
-              var fullErr = new Error("Global leaderboard limit reached.");
-              fullErr.code = "leaderboard-full";
-              throw fullErr;
-            }
-            tx.set(entryRef, cloudEntry);
-            tx.set(metaRef, { count: currentCount + 1, lastVisitorId: state.session.visitorId });
-            return { mode: "created" };
-          });
-        })
-        .then(function (res) {
-          feedback.className = "form-hint";
-          feedback.textContent =
-            res && res.mode === "updated"
-              ? "Score updated on the Leaderboard!"
-              : "Score posted to the Leaderboard!";
-          updateSubmitButtonUI();
-          refreshLeaderboards();
-        })
-        .catch(function (err) {
-          feedback.className = "form-hint";
-          if (err && err.code === "leaderboard-full") {
-            if (prevSubmittedPoints === null || prevSubmittedPoints === undefined) {
-              state.session.lastSubmittedPoints = null;
-              state.session.lastSubmittedNickname = prevSubmittedNickname;
-              saveSession();
-            }
-            feedback.textContent = "Global leaderboard is full (200/200). Your score was saved on this device!";
-          } else {
-            feedback.textContent = "Saved on this device! (Offline mode)";
+    ensureFirebaseLoaded()
+      .then(function (ready) {
+        if (!ready) {
+          throw { code: "offline" };
+        }
+        return syncSessionToFirestore(check.value);
+      })
+      .then(function (res) {
+        feedback.className = "form-hint";
+        feedback.textContent =
+          res && res.mode === "updated"
+            ? "Score updated on the Leaderboard!"
+            : "Score posted to the Leaderboard!";
+        updateSubmitButtonUI();
+      })
+      .catch(function (err) {
+        feedback.className = "form-hint";
+        if (err && err.code === "leaderboard-full") {
+          state.session.pendingCloudSync = false;
+          if (prevSubmittedPoints === null || prevSubmittedPoints === undefined) {
+            state.session.lastSubmittedPoints = null;
           }
-          updateSubmitButtonUI();
-          refreshLeaderboards();
-        });
-    } else {
-      feedback.className = "form-hint";
-      feedback.textContent = isUpdate
-        ? "Score updated on the Leaderboard!"
-        : "Score posted to the Leaderboard!";
-      refreshLeaderboards();
-    }
+          saveSession();
+          feedback.textContent = "Global leaderboard is full (200/200). Your score was saved on this device!";
+        } else {
+          state.session.pendingCloudSync = true;
+          saveSession();
+          feedback.textContent = "Saved on this device! Will auto-sync once you're back online.";
+        }
+        updateSubmitButtonUI();
+        refreshLeaderboards();
+      });
   }
 
   // --- Booth / Kiosk Page ---
@@ -1689,6 +1835,16 @@
       bindBoothEvents();
       updateBoothQR(getSafeBoothUrl());
       subscribeBoothLeaderboard();
+      window.addEventListener("online", function () {
+        ensureFirebaseLoaded().then(function (ready) {
+          if (ready) {
+            subscribeBoothLeaderboard();
+          } else {
+            refreshLeaderboards();
+          }
+          updateBoothQR(getSafeBoothUrl());
+        });
+      });
       return;
     }
 
@@ -1696,6 +1852,13 @@
     updateAllViews();
     renderGarden();
     refreshLeaderboards();
+
+    window.addEventListener("online", function () {
+      tryAutoSyncToCloud(true);
+      ensureFirebaseLoaded().then(function () {
+        refreshLeaderboards();
+      });
+    });
 
     if (
       "serviceWorker" in navigator &&
@@ -1762,6 +1925,10 @@
       switchView(savedView);
     } else if ((state.session.seedPlanted || state.session.points > 0) && !savedView) {
       switchView("garden");
+    }
+
+    if (shouldAutoSync(state.session) && (typeof navigator === "undefined" || navigator.onLine !== false)) {
+      tryAutoSyncToCloud(true);
     }
   });
 })(typeof window !== "undefined" ? window : global);
