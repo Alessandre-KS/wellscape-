@@ -276,3 +276,87 @@ const syncBtnState = app.getSubmitButtonState(
 assert.deepStrictEqual(syncBtnState, { disabled: false, label: "Sync Score" });
 
 console.log("All offline auto-sync checks passed!");
+
+// 12. Move My Plant QR transfer token & merge checks
+const sampleMoveSession = {
+  points: 135,
+  sunPoints: 30,
+  waterPoints: 80,
+  vitalityPoints: 25,
+  seedPlanted: true,
+  quizCompleted: true,
+  activityDate: "2026-12-04",
+  breathingSessionsToday: 2,
+  hydrationGlasses: 8,
+  completedStretches: ["neck", "shoulder", "wrist"]
+};
+const encodedToken = app.encodeTransferToken(sampleMoveSession);
+const decodedToken = app.decodeTransferToken(encodedToken);
+assert.ok(decodedToken, "Valid transfer token should decode");
+assert.strictEqual(decodedToken.points, 135);
+assert.strictEqual(decodedToken.sunPoints, 30);
+assert.strictEqual(decodedToken.waterPoints, 80);
+assert.strictEqual(decodedToken.vitalityPoints, 25);
+assert.strictEqual(decodedToken.seedPlanted, true);
+assert.strictEqual(decodedToken.quizCompleted, true);
+assert.deepStrictEqual(decodedToken.completedStretches, ["neck", "shoulder", "wrist"]);
+
+const tamperedJson = JSON.stringify({
+  p: 999999,
+  s: -50,
+  w: 50,
+  v: 10,
+  sp: 1,
+  qc: 1,
+  d: "2026-12-04",
+  b: 99,
+  h: 99,
+  st: ["neck", "evil_script"]
+});
+const tamperedToken = Buffer.from(tamperedJson, "utf8")
+  .toString("base64")
+  .replace(/\+/g, "-")
+  .replace(/\//g, "_")
+  .replace(/=+$/, "");
+const clamped = app.decodeTransferToken(tamperedToken);
+assert.strictEqual(clamped.points, 1000, "Tampered points must clamp to 1000");
+assert.strictEqual(clamped.sunPoints, 0, "Negative sunPoints must clamp to 0");
+assert.strictEqual(clamped.breathingSessionsToday, 2, "Breathing must clamp to daily limit");
+assert.strictEqual(clamped.hydrationGlasses, 8, "Hydration must clamp to daily limit");
+assert.deepStrictEqual(clamped.completedStretches, ["neck"], "Invalid stretch IDs must be stripped");
+assert.strictEqual(app.decodeTransferToken("!!!invalid-token!!!"), null, "Invalid token must return null");
+
+const mergedSameDay = app.applyLocalTransfer(
+  { visitorId: "v_new_phone", points: 150, sunPoints: 0, waterPoints: 0, vitalityPoints: 0, activityDate: "2026-12-04" },
+  decodedToken,
+  "2026-12-04"
+);
+assert.strictEqual(mergedSameDay.visitorId, "v_new_phone", "Preserves target device visitorId");
+assert.strictEqual(mergedSameDay.points, 150, "Never lowers higher local points");
+assert.strictEqual(mergedSameDay.lastView, "garden");
+assert.strictEqual(mergedSameDay.hydrationGlasses, 8);
+
+const mergedNextDay = app.applyLocalTransfer(
+  { visitorId: "v_new_phone", points: 0 },
+  decodedToken,
+  "2026-12-05"
+);
+assert.strictEqual(mergedNextDay.points, 135, "Preserves cumulative points on next day");
+assert.strictEqual(mergedNextDay.hydrationGlasses, 0, "Resets daily counters when moved on a new day");
+
+assert.ok(
+  app.buildMovePlantUrl("https://wellscape-758f0.web.app/", { points: 40, lastSubmittedPoints: null }).indexOf("?move=") !== -1,
+  "Unsynced session should build private ?move= URL"
+);
+assert.strictEqual(
+  app.buildMovePlantUrl("https://wellscape-758f0.web.app/", {
+    visitorId: "v_abc123",
+    points: 40,
+    lastSubmittedPoints: 40,
+    pendingCloudSync: false
+  }),
+  "https://wellscape-758f0.web.app/?id=v_abc123",
+  "Synced session should build ?id= URL"
+);
+
+console.log("All Move My Plant QR transfer checks passed!");

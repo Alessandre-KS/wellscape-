@@ -1,9 +1,9 @@
 /* WellScape Service Worker — Network-First with Offline Cache Fallback */
-var CACHE_NAME = "wellscape-pwa-v2";
+var CACHE_NAME = "wellscape-pwa-v3";
 var CORE_ASSETS = [
   "/",
-  "/css/styles.css?v=11",
-  "/js/app.js?v=11",
+  "/css/styles.css?v=12",
+  "/js/app.js?v=12",
   "/manifest.webmanifest",
   "/icons/icon.svg",
   "/icons/icon-192.png",

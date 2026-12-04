@@ -12,11 +12,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=11">
+  <link rel="stylesheet" href="css/styles.css?v=12">
   <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <script defer src="/__/firebase/init.js"></script>
-  <script defer src="js/app.js?v=11"></script>
+  <script defer src="js/app.js?v=12"></script>
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to main content</a>
@@ -257,6 +257,7 @@
 
           <div class="garden-footer-actions">
             <button type="button" class="btn btn-primary" id="garden-save-score-btn">Save Score to Leaderboard</button>
+            <button type="button" class="btn btn-outline btn-sm" id="garden-move-btn">Move My Plant</button>
             <button type="button" class="btn btn-outline btn-sm" id="garden-quiz-btn">Wellness Check</button>
           </div>
         </div>
@@ -428,6 +429,29 @@
       </div>
     </section>
   </main>
+
+  <!-- MOVE MY PLANT QR MODAL -->
+  <div id="move-plant-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="move-modal-title" hidden>
+    <div class="card modal-card">
+      <div class="modal-header">
+        <span class="eyebrow">Switch Devices</span>
+        <button type="button" class="btn btn-outline btn-sm" id="move-modal-close-btn" aria-label="Close">Close</button>
+      </div>
+      <h2 id="move-modal-title">Move Your Plant to Another Phone</h2>
+      <p class="muted-text">Point your new phone’s camera at this QR code and tap the link—no login or typing needed.</p>
+      <div class="qr-box">
+        <img id="move-qr-img" alt="QR code to move your WellScape plant" width="220" height="220">
+        <div id="move-qr-fallback" class="qr-fallback" hidden>
+          <span>Offline QR Unavailable</span>
+          <small>Tap "Send Link to My Phone" below instead</small>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-primary" id="move-share-btn">Send Link to My Phone</button>
+        <button type="button" class="btn btn-outline" id="move-done-btn">Done</button>
+      </div>
+    </div>
+  </div>
 
   <!-- TOAST NOTIFICATION CONTAINER -->
   <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>

@@ -426,6 +426,161 @@
     return copy;
   }
 
+  var VALID_STRETCH_IDS = ["neck", "shoulder", "wrist"];
+
+  function toBase64Url(str) {
+    var b64 = typeof Buffer !== "undefined"
+      ? Buffer.from(str, "utf8").toString("base64")
+      : btoa(unescape(encodeURIComponent(str)));
+    return b64.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+
+  function fromBase64Url(token) {
+    var b64 = token.replace(/-/g, "+").replace(/_/g, "/");
+    while (b64.length % 4 !== 0) {
+      b64 += "=";
+    }
+    return typeof Buffer !== "undefined"
+      ? Buffer.from(b64, "base64").toString("utf8")
+      : decodeURIComponent(escape(atob(b64)));
+  }
+
+  function clampInt(val, min, max) {
+    var num = Math.round(Number(val));
+    if (!isFinite(num)) return min;
+    return Math.max(min, Math.min(max, num));
+  }
+
+  function encodeTransferToken(session) {
+    var src = session && typeof session === "object" ? session : {};
+    var stretches = Array.isArray(src.completedStretches)
+      ? src.completedStretches.filter(function (id) {
+          return VALID_STRETCH_IDS.indexOf(id) !== -1;
+        })
+      : [];
+    var compact = {
+      p: clampInt(src.points, 0, 1000),
+      s: clampInt(src.sunPoints, 0, 1000),
+      w: clampInt(src.waterPoints, 0, 1000),
+      v: clampInt(src.vitalityPoints, 0, 1000),
+      sp: src.seedPlanted ? 1 : 0,
+      qc: src.quizCompleted ? 1 : 0,
+      d: typeof src.activityDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(src.activityDate)
+        ? src.activityDate
+        : getLocalDateKey(),
+      b: clampInt(src.breathingSessionsToday, 0, DAILY_LIMITS.breathing),
+      h: clampInt(src.hydrationGlasses, 0, DAILY_LIMITS.hydration),
+      st: stretches
+    };
+    return toBase64Url(JSON.stringify(compact));
+  }
+
+  function decodeTransferToken(token) {
+    if (typeof token !== "string" || token.length === 0 || token.length > 1024) {
+      return null;
+    }
+    if (!/^[A-Za-z0-9_-]+$/.test(token)) {
+      return null;
+    }
+    try {
+      var parsed = JSON.parse(fromBase64Url(token));
+      if (!parsed || typeof parsed !== "object") return null;
+      var stretches = [];
+      if (Array.isArray(parsed.st)) {
+        for (var i = 0; i < parsed.st.length; i++) {
+          var id = parsed.st[i];
+          if (VALID_STRETCH_IDS.indexOf(id) !== -1 && stretches.indexOf(id) === -1) {
+            stretches.push(id);
+          }
+        }
+      }
+      var dateStr =
+        typeof parsed.d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(parsed.d)
+          ? parsed.d
+          : getLocalDateKey();
+      return {
+        points: clampInt(parsed.p, 0, 1000),
+        sunPoints: clampInt(parsed.s, 0, 1000),
+        waterPoints: clampInt(parsed.w, 0, 1000),
+        vitalityPoints: clampInt(parsed.v, 0, 1000),
+        seedPlanted: Boolean(parsed.sp),
+        quizCompleted: Boolean(parsed.qc),
+        activityDate: dateStr,
+        breathingSessionsToday: clampInt(parsed.b, 0, DAILY_LIMITS.breathing),
+        hydrationGlasses: clampInt(parsed.h, 0, DAILY_LIMITS.hydration),
+        completedStretches: stretches
+      };
+    } catch (err) {
+      return null;
+    }
+  }
+
+  function applyLocalTransfer(session, payload, todayKey) {
+    var copy = {};
+    if (session && typeof session === "object") {
+      for (var k in session) {
+        if (Object.prototype.hasOwnProperty.call(session, k)) {
+          copy[k] = Array.isArray(session[k]) ? session[k].slice() : session[k];
+        }
+      }
+    }
+    if (!payload || typeof payload !== "object") {
+      return copy;
+    }
+    var targetToday = todayKey || getLocalDateKey();
+    copy.points = Math.max(Number(copy.points) || 0, Number(payload.points) || 0);
+    copy.sunPoints = Math.max(Number(copy.sunPoints) || 0, Number(payload.sunPoints) || 0);
+    copy.waterPoints = Math.max(Number(copy.waterPoints) || 0, Number(payload.waterPoints) || 0);
+    copy.vitalityPoints = Math.max(Number(copy.vitalityPoints) || 0, Number(payload.vitalityPoints) || 0);
+    copy.seedPlanted = Boolean(copy.seedPlanted || payload.seedPlanted);
+    copy.quizCompleted = Boolean(copy.quizCompleted || payload.quizCompleted);
+    copy.lastView = "garden";
+
+    if (payload.activityDate === targetToday) {
+      if (copy.activityDate === targetToday) {
+        copy.breathingSessionsToday = Math.max(
+          Number(copy.breathingSessionsToday) || 0,
+          Number(payload.breathingSessionsToday) || 0
+        );
+        copy.hydrationGlasses = Math.max(
+          Number(copy.hydrationGlasses) || 0,
+          Number(payload.hydrationGlasses) || 0
+        );
+        var existingStretches = Array.isArray(copy.completedStretches) ? copy.completedStretches.slice() : [];
+        var incomingStretches = Array.isArray(payload.completedStretches) ? payload.completedStretches : [];
+        for (var i = 0; i < incomingStretches.length; i++) {
+          if (existingStretches.indexOf(incomingStretches[i]) === -1) {
+            existingStretches.push(incomingStretches[i]);
+          }
+        }
+        copy.completedStretches = existingStretches;
+      } else {
+        copy.activityDate = payload.activityDate;
+        copy.breathingSessionsToday = Number(payload.breathingSessionsToday) || 0;
+        copy.hydrationGlasses = Number(payload.hydrationGlasses) || 0;
+        copy.completedStretches = Array.isArray(payload.completedStretches) ? payload.completedStretches.slice() : [];
+      }
+    } else {
+      copy.activityDate = payload.activityDate || copy.activityDate;
+    }
+
+    return applyDailyReset(copy, targetToday).session;
+  }
+
+  function buildMovePlantUrl(baseHref, session) {
+    var cleanBase = String(baseHref || "").split(/[?#]/)[0];
+    if (
+      session &&
+      session.lastSubmittedPoints !== null &&
+      session.lastSubmittedPoints !== undefined &&
+      !session.pendingCloudSync &&
+      session.visitorId
+    ) {
+      return cleanBase + "?id=" + encodeURIComponent(session.visitorId);
+    }
+    return cleanBase + "?move=" + encodeURIComponent(encodeTransferToken(session));
+  }
+
   var exported = {
     QUIZ_QUESTIONS: QUIZ_QUESTIONS,
     PLANT_STAGES: PLANT_STAGES,
@@ -443,7 +598,11 @@
     getLocalDateKey: getLocalDateKey,
     applyDailyReset: applyDailyReset,
     canAcceptNewGlobalEntry: canAcceptNewGlobalEntry,
-    applyCloudRestore: applyCloudRestore
+    applyCloudRestore: applyCloudRestore,
+    encodeTransferToken: encodeTransferToken,
+    decodeTransferToken: decodeTransferToken,
+    applyLocalTransfer: applyLocalTransfer,
+    buildMovePlantUrl: buildMovePlantUrl
   };
 
   if (typeof module !== "undefined" && module.exports) {
@@ -497,6 +656,7 @@
     firebaseDb: null,
     firebaseMode: "offline",
     syncInFlight: false,
+    currentMoveUrl: "",
     globalEntries: [],
     boothUnsubscribe: null,
     session: loadSession()
@@ -1700,6 +1860,83 @@
       switchView("leaderboard");
     });
 
+    var moveBtn = document.getElementById("garden-move-btn");
+    var moveModal = document.getElementById("move-plant-modal");
+    var moveCloseBtn = document.getElementById("move-modal-close-btn");
+    var moveDoneBtn = document.getElementById("move-done-btn");
+    var moveShareBtn = document.getElementById("move-share-btn");
+
+    function closeMoveModal() {
+      if (moveModal) moveModal.hidden = true;
+    }
+
+    if (moveBtn && moveModal) {
+      moveBtn.addEventListener("click", function () {
+        if ((Number(state.session.points) || 0) <= 0) {
+          showToast("Grow your plant first before moving it to another device!");
+          return;
+        }
+        var moveUrl = buildMovePlantUrl(window.location.href, state.session);
+        state.currentMoveUrl = moveUrl;
+        var qrImg = document.getElementById("move-qr-img");
+        var qrFallback = document.getElementById("move-qr-fallback");
+        if (qrImg && qrFallback) {
+          if (!/^https?:\/\//i.test(moveUrl)) {
+            qrImg.hidden = true;
+            qrFallback.hidden = false;
+          } else {
+            qrImg.hidden = false;
+            qrFallback.hidden = true;
+            qrImg.onerror = function () {
+              qrImg.hidden = true;
+              qrFallback.hidden = false;
+            };
+            qrImg.src = "https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=8&data=" + encodeURIComponent(moveUrl);
+          }
+        }
+        moveModal.hidden = false;
+      });
+
+      if (moveCloseBtn) moveCloseBtn.addEventListener("click", closeMoveModal);
+      if (moveDoneBtn) moveDoneBtn.addEventListener("click", closeMoveModal);
+      moveModal.addEventListener("click", function (evt) {
+        if (evt.target === moveModal) closeMoveModal();
+      });
+      document.addEventListener("keydown", function (evt) {
+        if (evt.key === "Escape" && !moveModal.hidden) closeMoveModal();
+      });
+
+      if (moveShareBtn) {
+        moveShareBtn.addEventListener("click", function () {
+          var targetUrl = state.currentMoveUrl || buildMovePlantUrl(window.location.href, state.session);
+          if (navigator.share && typeof navigator.share === "function") {
+            navigator
+              .share({
+                title: "My WellScape Plant",
+                text: "Open this link on your new phone to continue growing your plant!",
+                url: targetUrl
+              })
+              .catch(function () {
+                // User cancelled share sheet
+              });
+            return;
+          }
+          if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+            navigator.clipboard
+              .writeText(targetUrl)
+              .then(function () {
+                showToast("Transfer link copied! Send it to your new phone and tap to open.", true);
+              })
+              .catch(function () {
+                showToast("Transfer link ready: " + targetUrl);
+              });
+          } else {
+            showToast("Transfer link ready: " + targetUrl);
+          }
+        });
+      }
+    }
+
     document.getElementById("garden-quiz-btn").addEventListener("click", function () {
       state.quizIndex = 0;
       switchView("quiz");
@@ -1873,13 +2110,16 @@
 
     var startParam = "";
     var resumeId = "";
+    var moveToken = "";
     try {
       var params = new URLSearchParams(window.location.search);
       startParam = params.get("start") || "";
       resumeId = params.get("id") || "";
+      moveToken = params.get("move") || "";
     } catch (err) {
       startParam = "";
       resumeId = "";
+      moveToken = "";
     }
 
     if (startParam === "quiz") {
@@ -1891,6 +2131,23 @@
       state.quizIndex = 0;
       switchView("quiz");
       return;
+    }
+
+    if (moveToken) {
+      try {
+        window.history.replaceState({}, "", window.location.pathname);
+      } catch (err) {
+        // Ignore history errors
+      }
+      var decodedMove = decodeTransferToken(moveToken);
+      if (decodedMove) {
+        state.session = applyLocalTransfer(state.session, decodedMove, getLocalDateKey());
+        saveSession();
+        updateAllViews();
+        switchView("garden");
+        showToast("Your plant has moved to this device!", true);
+        return;
+      }
     }
 
     if (resumeId && /^[a-zA-Z0-9_-]{6,64}$/.test(resumeId)) {
