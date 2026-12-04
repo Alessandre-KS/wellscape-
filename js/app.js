@@ -1466,20 +1466,10 @@
   function updateSubmitButtonUI() {
     var submitBtn = document.getElementById("submit-score-btn");
     var input = document.getElementById("nickname-input");
-    if (submitBtn) {
-      var btnState = getSubmitButtonState(state.session, input ? input.value : "");
-      submitBtn.disabled = btnState.disabled;
-      submitBtn.textContent = btnState.label;
-    }
-    var copyBtn = document.getElementById("copy-resume-link-btn");
-    if (copyBtn) {
-      var hasPosted =
-        state.session &&
-        state.session.lastSubmittedPoints !== null &&
-        state.session.lastSubmittedPoints !== undefined &&
-        Boolean(state.session.visitorId);
-      copyBtn.hidden = !hasPosted;
-    }
+    if (!submitBtn) return;
+    var btnState = getSubmitButtonState(state.session, input ? input.value : "");
+    submitBtn.disabled = btnState.disabled;
+    submitBtn.textContent = btnState.label;
   }
 
   function renderLeaderboardSummary() {
@@ -1998,27 +1988,6 @@
 
     document.getElementById("leaderboard-form").addEventListener("submit", handleLeaderboardSubmit);
     document.getElementById("nickname-input").addEventListener("input", updateSubmitButtonUI);
-
-    var copyResumeBtn = document.getElementById("copy-resume-link-btn");
-    if (copyResumeBtn) {
-      copyResumeBtn.addEventListener("click", function () {
-        if (!state.session || !state.session.visitorId) return;
-        var baseHref = window.location.href.split(/[?#]/)[0];
-        var resumeUrl = baseHref + "?id=" + encodeURIComponent(state.session.visitorId);
-        if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
-          navigator.clipboard
-            .writeText(resumeUrl)
-            .then(function () {
-              showToast("Resume link copied! Open it anytime to restore your plant.", true);
-            })
-            .catch(function () {
-              showToast("Resume URL: " + resumeUrl);
-            });
-        } else {
-          showToast("Resume URL: " + resumeUrl);
-        }
-      });
-    }
 
     document.querySelectorAll(".board-tab").forEach(function (tab) {
       tab.addEventListener("click", function () {
